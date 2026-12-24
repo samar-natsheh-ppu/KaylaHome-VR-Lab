@@ -1,0 +1,20 @@
+{
+  "name": "p15-webxr-trial",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Feasibility trial: WebXR hand-tracking select and rotate on Meta Quest 2",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/unit/*.test.js",
+    "test:e2e": "node test/e2e/run.mjs",
+    "headset": "node tools/start-with-tunnel.mjs",
+    "summary": "node tools/summarize-log.mjs",
+    "test:tunnel": "node test/e2e/tunnel-check.mjs"
+  },
+  "dependencies": {
+    "iwer": "2.9.2",
+    "playwright-core": "1.66.1",
+    "three": "0.188.0"
+  }
+}
