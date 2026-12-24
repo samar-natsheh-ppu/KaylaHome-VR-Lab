@@ -1,0 +1,38 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+secrets.json
+
+# Private documents, evidence, logs and archives
+private/
+inputs/
+evidence/
+*Evidence*/
+logs/
+*.log
+*.docx
+*.zip
+
+# Tunnel programs and local trial output
+cloudflared*
+*.exe
+
+# Node.js
+node_modules/
+coverage/
+dist/
+.npm/
+
+# Test and tool output
+test-results/
+playwright-report/
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
