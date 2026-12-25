@@ -1,0 +1,14 @@
+{
+  "name": "kayla-home-vr-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Kayla Home VR Lab: Three.js room shell and furniture models",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  }
+}

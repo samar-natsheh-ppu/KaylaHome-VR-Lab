@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kayla Home VR Lab — room shell</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #20232b; color: #eee; font-family: system-ui, sans-serif; }
+    #info { position: fixed; left: 12px; top: 10px; font-size: 14px; background: rgba(0,0,0,.55); padding: 6px 10px; border-radius: 6px; }
+  </style>
+  <script type="importmap">
+  { "imports": {
+      "three": "/vendor/three/build/three.module.js",
+      "three/addons/": "/vendor/three/examples/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <div id="info">Loading…</div>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
