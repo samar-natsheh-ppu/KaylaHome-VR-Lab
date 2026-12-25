@@ -1,0 +1,28 @@
+# Files that must never be copied into the Docker image (the build context is the repository root).
+# Private configuration and keys
+.env
+.env.*
+**/.env
+**/.env.*
+*.pem
+*.key
+*.pfx
+secrets.json
+# Git metadata and CI files
+.git
+.gitignore
+.github
+# Dependencies are installed inside the image with npm ci
+**/node_modules
+# Parts the backend image does not need
+backend/test
+frontend
+shared
+tests
+# Documents, logs, editor and coverage files
+**/*.md
+**/*.log
+logs
+coverage
+.vscode
+.idea
