@@ -1,0 +1,10 @@
+{
+  "description": "Approved furniture models. Each is built in code from Three.js primitives (original, no external assets). Sizes are in metres; the model pivot is the centre of the footprint at floor level and the front faces +Z.",
+  "models": [
+    { "modelKey": "sofa_01", "name": "Three-seat sofa", "category": "Seating", "widthM": 2.0, "depthM": 0.9, "heightM": 0.85 },
+    { "modelKey": "armchair_01", "name": "Armchair", "category": "Seating", "widthM": 0.85, "depthM": 0.85, "heightM": 0.9 },
+    { "modelKey": "coffee_table_01", "name": "Coffee table", "category": "Tables", "widthM": 1.1, "depthM": 0.6, "heightM": 0.45 },
+    { "modelKey": "tv_unit_01", "name": "TV unit", "category": "Storage", "widthM": 1.6, "depthM": 0.4, "heightM": 0.5 },
+    { "modelKey": "floor_lamp_01", "name": "Floor lamp", "category": "Lighting", "widthM": 0.35, "depthM": 0.35, "heightM": 1.6 }
+  ]
+}
