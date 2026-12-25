@@ -6,8 +6,8 @@ import { createApp } from './app.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const db = createDatabase();
-// MIGRATIONS_DIR is set inside the container; locally the scripts are in ../../database.
-const dir = process.env.MIGRATIONS_DIR || path.join(here, '..', '..', 'database');
+// The SQL scripts are in ../../database, both on your computer and inside the container.
+const dir = path.join(here, '..', '..', 'database');
 
 const applied = await migrate(db.sequelize, dir);
 console.log(applied.length ? `applied: ${applied.join(', ')}` : 'database already up to date');

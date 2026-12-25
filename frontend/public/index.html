@@ -3,11 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kayla Home VR Lab — room shell</title>
-  <style>
-    html, body { margin: 0; height: 100%; background: #20232b; color: #eee; font-family: system-ui, sans-serif; }
-    #info { position: fixed; left: 12px; top: 10px; font-size: 14px; background: rgba(0,0,0,.55); padding: 6px 10px; border-radius: 6px; }
-  </style>
+  <title>Kayla Home VR Lab</title>
+  <link rel="stylesheet" href="/styles.css">
   <script type="importmap">
   { "imports": {
       "three": "/vendor/three/build/three.module.js",
@@ -17,6 +14,11 @@
 </head>
 <body>
   <div id="info">Loading…</div>
+  <aside id="side">
+    <h1>Kayla Home VR</h1>
+    <section id="account"></section>
+  </aside>
+  <script type="module" src="/account.js"></script>
   <script type="module" src="/main.js"></script>
 </body>
 </html>

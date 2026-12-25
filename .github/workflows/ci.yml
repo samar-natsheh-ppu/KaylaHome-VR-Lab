@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
       - run: npm ci
+        working-directory: frontend   # the API also serves Three.js to the browser, and a test checks it
+      - run: npm ci
         working-directory: backend
       - run: npm test
         working-directory: backend
