@@ -2,9 +2,22 @@ import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { buildRoom, ROOM } from './room.js';
 import { createRegistry, createFurniture } from './models.js';
+import { session, onSessionChange } from './api.js';
+import { mountAccount } from './auth-ui.js';
+import { mountCatalog } from './catalog-ui.js';
+import { createLayout } from './layout.js';
+import { createInteraction } from './interaction.js';
+import { createLayoutView } from './layout-view.js';
+import { mountLayoutPanel } from './layout-ui.js';
+import { pickTarget } from './picking.js';
+import { createXrMenu } from './xr-menu.js';
+import { createHandInput } from './xr-input.js';
 
-// KHVR-6: the room shell. It shows the fixed room and one of each approved model so the sizes can be checked by eye.
-// Placing, moving and rotating by hand (KHVR-11 to KHVR-14) come later.
+// The planner: a signed-in customer picks furniture from the catalog and places it in the room (KVR-11).
+// Moving, rotating, removing and saving come later.
+
+// Sign-in is mounted first, so it never waits for (or fails with) the 3D part.
+mountAccount(document.getElementById('account'));
 
 const catalog = await (await fetch('/shared/approved-models.json')).json();
 const registry = createRegistry(catalog.models);
@@ -30,7 +43,10 @@ world.position.z = -1.2;
 scene.add(world);
 world.add(buildRoom());
 
-// One of each approved model, standing in plausible places (x, z in room coordinates; yaw turns the front).
+// Preview shown while no customer is signed in: one of each approved model, so the sizes can be checked by eye.
+const showcase = new THREE.Group();
+world.add(showcase);
+// Standing in plausible places (x, z in room coordinates; yaw turns the front).
 const SHOWCASE = [
   { key: 'sofa_01', x: 0, z: -1.35, yaw: 0 },
   { key: 'coffee_table_01', x: 0, z: -0.25, yaw: 0 },
@@ -42,7 +58,7 @@ for (const item of SHOWCASE) {
   const furniture = createFurniture(registry, item.key);
   furniture.object.position.set(item.x, 0, item.z);
   furniture.object.rotation.y = item.yaw;
-  world.add(furniture.object);
+  showcase.add(furniture.object);
 }
 
 // An unknown key must show as unavailable, never crash or draw a guess.
@@ -69,13 +85,14 @@ const unknown = createFurniture(registry, 'sideboard_99');
 if (!unknown.available) {
   const marker = unavailableMarker(unknown.key);
   marker.position.set(1.7, 0, 1.2);
-  world.add(marker);
+  showcase.add(marker);
 }
 
-// Desktop view: from just outside one corner. VR view: the headset is the camera.
+// Desktop view: from above one corner, so the whole floor can be clicked beside the side panel.
+// VR view: the headset is the camera.
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.05, 50);
-camera.position.set(2.6, 2.2, 2.9);
-camera.lookAt(0, 0.7, -0.2);
+camera.position.set(2.6, 3.4, 2.4);
+camera.lookAt(0.3, 0, -1.3);
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -87,8 +104,85 @@ if ('xr' in navigator && (await navigator.xr.isSessionSupported('immersive-vr').
   document.body.appendChild(VRButton.createButton(renderer, { optionalFeatures: ['local-floor', 'hand-tracking'] }));
 }
 
-const info = document.getElementById('info');
-info.textContent = `Room ${ROOM.width} × ${ROOM.depth} × ${ROOM.height} m · ${registry.keys().length} approved models · 1 unknown key shown as unavailable`;
+// ---------- The customer's layout ----------
+let catalogById = new Map(); // furnitureId -> catalog entry from the API
+const entryOf = (furnitureId) => catalogById.get(furnitureId);
+const nameOf = (furnitureId) => entryOf(furnitureId)?.name ?? 'Unknown furniture';
 
-window.__shell = { scene, world, registry, ROOM };
-renderer.setAnimationLoop(() => renderer.render(scene, camera));
+const layout = createLayout({ specFor: (id) => registry.spec(entryOf(id)?.modelKey) });
+const interaction = createInteraction(layout);
+const view = createLayoutView({ parent: world, registry, modelKeyFor: (id) => entryOf(id)?.modelKey });
+const menu = createXrMenu();
+scene.add(menu.group);
+
+const layoutSection = document.getElementById('layout');
+const panel = mountLayoutPanel(layoutSection);
+
+// Messages appear in the line over the 3D view, which is always on screen, and on the menu in VR.
+const info = document.getElementById('info');
+function say(text, isError = false) {
+  info.textContent = text;
+  info.className = isError ? 'error' : '';
+}
+
+function refresh() {
+  view.sync(layout.items());
+  panel.render(layout.items(), nameOf);
+}
+
+function activate(target) {
+  if (session.role !== 'Customer') return;
+  const result = interaction.activate(target);
+  say(result.message, !result.ok);
+  menu.setStatus(result.message);
+  refresh();
+}
+
+mountCatalog(document.getElementById('catalog'), {
+  registry,
+  onPlace: (entry) => activate({ type: 'catalog', furnitureId: entry.furnitureId }),
+  onLoad: (entries) => {
+    catalogById = new Map(entries.map((entry) => [entry.furnitureId, entry]));
+    menu.setButtons(entries
+      .filter((entry) => registry.spec(entry.modelKey))
+      .map((entry) => ({ label: entry.name, target: { type: 'catalog', furnitureId: entry.furnitureId } })));
+    refresh();
+  },
+});
+
+// ---------- Pointing: mouse on the desktop, hands in VR ----------
+const scenePick = (raycaster) => pickTarget(raycaster, { menu: menu.buttons(), world });
+const mouseRay = new THREE.Raycaster();
+renderer.domElement.addEventListener('pointerup', (event) => {
+  if (event.button !== 0 || renderer.xr.isPresenting) return;
+  const pointer = new THREE.Vector2((event.clientX / window.innerWidth) * 2 - 1, -(event.clientY / window.innerHeight) * 2 + 1);
+  mouseRay.setFromCamera(pointer, camera);
+  activate(scenePick(mouseRay));
+});
+const handInput = createHandInput({ renderer, scene, onSelect: (raycaster) => activate(scenePick(raycaster)) });
+renderer.xr.addEventListener('sessionstart', () => { menu.group.visible = session.role === 'Customer'; });
+renderer.xr.addEventListener('sessionend', () => { menu.group.visible = false; });
+
+// A layout belongs to one session: signing out (or an expired token) clears it, so the next person who
+// signs in on this page never sees it.
+function showSession() {
+  const customer = session.role === 'Customer';
+  if (!customer) {
+    layout.clear();
+    interaction.reset();
+    menu.setStatus('Point and pinch');
+  }
+  showcase.visible = !customer;
+  layoutSection.hidden = !customer;
+  menu.group.visible = customer && renderer.xr.isPresenting;
+  say(`Room ${ROOM.width} × ${ROOM.depth} × ${ROOM.height} m · `
+    + (customer ? 'press Place in the catalog, then click the floor' : 'preview only: sign in as a customer to design'));
+  refresh();
+}
+onSessionChange(showSession);
+showSession();
+
+renderer.setAnimationLoop(() => {
+  if (renderer.xr.isPresenting) handInput.update();
+  renderer.render(scene, camera);
+});

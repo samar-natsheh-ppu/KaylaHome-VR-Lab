@@ -46,7 +46,7 @@ test('a path that tries to leave the served folders is not served', async () => 
 });
 
 test('serves the page, the module files and the model list; unknown files are 404', async () => {
-  for (const p of ['/', '/main.js', '/room.js', '/models.js', '/shared/approved-models.json']) {
+  for (const p of ['/', '/main.js', '/room.js', '/models.js', '/layout.js', '/shared/approved-models.json', '/shared/geometry.js']) {
     assert.equal((await get(p)).status, 200, p);
   }
   assert.equal((await get('/nope.js')).status, 404);

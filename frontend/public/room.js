@@ -2,10 +2,12 @@ import {
   BoxGeometry, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial,
   PlaneGeometry,
 } from 'three';
+// A relative path, so the same line works in the browser (/shared/...) and in the Node.js tests.
+import { ROOM } from '../../shared/geometry.js';
 
 // The fixed living room (business rule BR-03), in metres.
 // Origin: the centre of the floor. X is the width, Y is up, Z is the depth.
-export const ROOM = Object.freeze({ width: 4.4, depth: 3.7, height: 2.75 });
+export { ROOM };
 
 // Builds the floor, four walls and the ceiling as six separate flat surfaces. Each one is a plane that
 // faces the inside of the room, so from outside you can look in like a dolls' house. No two surfaces
