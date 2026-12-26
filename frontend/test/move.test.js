@@ -118,9 +118,9 @@ test('only the selected piece is highlighted, and it looks as before afterwards'
   });
   view.sync(items);
   const plain = look();
-  view.sync(items, 'item-2');
+  view.setSelected('item-2');
   assert.deepEqual(look()[0], plain[0]);
   assert.ok(look()[1].every(([tint, opacity, see]) => tint === 0xb36b00 && opacity === 0.6 && see));
-  view.sync(items);
+  view.setSelected(null);
   assert.deepEqual(look(), plain);
 });

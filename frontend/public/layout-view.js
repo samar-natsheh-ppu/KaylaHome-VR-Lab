@@ -28,6 +28,7 @@ export function createLayoutView({ parent, registry, modelKeyFor }) {
   const root = new Group();
   root.name = 'layout';
   const objects = new Map(); // itemId -> 3D object
+  let selectedId = null;
   parent.add(root);
 
   function create(item) {
@@ -41,7 +42,13 @@ export function createLayoutView({ parent, registry, modelKeyFor }) {
   return {
     root,
 
-    sync(items, selectedId = null) {
+    // A selection observer: paints the selected piece and gives every other piece its own look again.
+    setSelected(itemId) {
+      selectedId = itemId;
+      for (const [id, object] of objects) paint(object, id === selectedId);
+    },
+
+    sync(items) {
       const wanted = new Set(items.map((item) => item.itemId));
       for (const [itemId, object] of objects) {
         if (!wanted.has(itemId)) {

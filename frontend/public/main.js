@@ -6,6 +6,7 @@ import { session, onSessionChange } from './api.js';
 import { mountAccount } from './auth-ui.js';
 import { mountCatalog } from './catalog-ui.js';
 import { createLayout } from './layout.js';
+import { createSelection } from './selection.js';
 import { createInteraction } from './interaction.js';
 import { createLayoutView } from './layout-view.js';
 import { mountLayoutPanel } from './layout-ui.js';
@@ -109,7 +110,8 @@ let catalogById = new Map(); // furnitureId -> catalog entry from the API
 const entryOf = (furnitureId) => catalogById.get(furnitureId);
 const nameOf = (furnitureId) => entryOf(furnitureId)?.name ?? 'Unknown furniture';
 
-const layout = createLayout({ specFor: (id) => registry.spec(entryOf(id)?.modelKey) });
+const selection = createSelection();
+const layout = createLayout({ specFor: (id) => registry.spec(entryOf(id)?.modelKey), selection });
 const interaction = createInteraction(layout);
 const view = createLayoutView({ parent: world, registry, modelKeyFor: (id) => entryOf(id)?.modelKey });
 const menu = createXrMenu();
@@ -125,9 +127,20 @@ function say(text, isError = false) {
   info.className = isError ? 'error' : '';
 }
 
+// OBSERVER PATTERN: three independent observers of the selection (SRS 2.9): the highlight in the scene, the
+// side panel and the name in the VR menu. Rotate and Remove buttons (KVR-13, KVR-14) can subscribe in the
+// same way, without a change in the selection or the layout.
+selection.subscribe((itemId) => view.setSelected(itemId));
+selection.subscribe((itemId) => panel.showSelected(itemId));
+selection.subscribe((itemId) => {
+  const item = layout.items().find((piece) => piece.itemId === itemId);
+  menu.showSelected(item ? nameOf(item.furnitureId) : null);
+});
+
+// The pieces and their positions. What is selected reaches the screen through the observers above.
 function refresh() {
-  view.sync(layout.items(), layout.selectedId());
-  panel.render(layout.items(), nameOf, layout.selectedId());
+  view.sync(layout.items());
+  panel.render(layout.items(), nameOf);
 }
 
 function activate(target) {
