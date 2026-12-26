@@ -11,5 +11,9 @@ export function createFurnitureRepository(db) {
       const rows = await db.models.Furniture.findAll({ order: [['name', 'ASC'], ['furnitureId', 'ASC']] });
       return rows.map(toEntry);
     },
+
+    async create(entry) {
+      return toEntry(await db.models.Furniture.create(entry));
+    },
   };
 }

@@ -1,6 +1,7 @@
 import { api, session, signIn, signOut, onSessionChange } from './api.js';
 import { el, message } from './dom.js';
 import { createBusy } from './busy.js';
+import { createAddFurnitureForm } from './furniture-add-ui.js';
 
 // What each role sees after signing in (UC-02). The functions of each area are added by later tasks.
 export const roleViews = {
@@ -62,5 +63,5 @@ export function mountAccount(root) {
   }
   onSessionChange(render);
   render();
-  root.replaceChildren(el('h2', {}, 'Account'), form, signedIn, status);
+  root.replaceChildren(el('h2', {}, 'Account'), form, signedIn, status, createAddFurnitureForm());
 }

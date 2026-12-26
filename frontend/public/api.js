@@ -13,6 +13,10 @@ let epoch = 0; // grows every time somebody signs in or out
 export const session = { role: null, email: null };
 const listeners = new Set();
 export const onSessionChange = (listener) => listeners.add(listener);
+// Told when this page changes the catalog, so the list on screen is read again.
+const catalogListeners = new Set();
+export const onCatalogChange = (listener) => catalogListeners.add(listener);
+export const catalogChanged = () => catalogListeners.forEach((listener) => listener());
 
 function setSession(next) {
   epoch += 1;
