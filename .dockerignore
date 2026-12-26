@@ -16,8 +16,8 @@ secrets.json
 **/node_modules
 # Parts the backend image does not need
 backend/test
-frontend
-shared
+frontend/test
+frontend/server.js
 tests
 # Documents, logs, editor and coverage files
 **/*.md

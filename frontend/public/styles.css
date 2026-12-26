@@ -1,0 +1,12 @@
+html, body { margin: 0; height: 100%; background: #20232b; color: #eee; font-family: system-ui, sans-serif; font-size: 14px; }
+canvas { display: block; }
+#info { position: fixed; left: 12px; top: 10px; background: rgba(0,0,0,.6); padding: 6px 10px; border-radius: 6px; }
+#side { position: fixed; right: 0; top: 0; bottom: 0; width: 290px; overflow: auto; background: rgba(12,14,20,.92); padding: 12px; box-sizing: border-box; }
+h1 { font-size: 18px; } h2 { font-size: 15px; margin: 12px 0 6px; }
+label { display: block; margin: 6px 0; }
+input, select { display: block; width: 100%; box-sizing: border-box; padding: 5px; margin-top: 2px; }
+button { padding: 6px 10px; margin: 3px 3px 3px 0; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+.msg { min-height: 1em; color: #8fd18f; } .msg.error { color: #ff8a80; }
+ul { list-style: none; padding: 0; } li { margin: 4px 0; }
+a { color: #9cc4ff; }
