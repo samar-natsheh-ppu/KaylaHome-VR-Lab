@@ -42,12 +42,14 @@ export function mountDesignSave(root, { layout, menu, say, onSaved, newId = () =
     return busy(async () => {
       // A new design gets its own piece IDs; the room takes them over only when the save succeeded.
       const ids = new Map(layout.items().map((item) => [item.itemId, newId()]));
+      const room = layout.generation();
       const items = layout.items().map((item) => ({ ...item, itemId: ids.get(item.itemId) }));
       report('Saving…');
       try {
         const design = await api('POST', '/api/designs', { name: designName, items });
         savedAt = now();
-        onSaved(ids);
+        // A design that was opened while this request ran is not this save's room: it keeps its own IDs.
+        onSaved(room === layout.generation() ? ids : new Map());
         report(`Saved "${design.name}" with ${design.items.length} piece(s).`);
       } catch (err) {
         // 401: the session ended, and the page says so. A stale answer belongs to an ended session.
