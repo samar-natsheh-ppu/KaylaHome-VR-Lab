@@ -181,6 +181,9 @@ const saver = mountDesignSave(document.getElementById('save'), {
   layout,
   menu,
   say,
+  editRoot: document.getElementById('editing'),
+  onUpdated: () => designs.reload(), // the list shows the new name and time
+  onMissing: () => designs.reload(),
   onSaved(ids) {
     view.rename(ids);
     layout.adoptIds(ids);
@@ -198,7 +201,8 @@ const designs = mountDesignList(document.getElementById('designs'), {
   onCatalog(entries) {
     catalogById = new Map(entries.map((entry) => [entry.furnitureId, entry]));
   },
-  onOpened() {
+  onOpened(design) {
+    saver.setCurrent(design); // "Update design" now changes this design (KVR-19)
     interaction.reset(); // a piece picked from the catalog is not placed into the opened room
     view.sync([]); // every object of the old room goes, so nothing old can be seen or pointed at
     refresh();
@@ -225,6 +229,7 @@ const handInput = createHandInput({
   onSelect(raycaster) {
     const target = scenePick(raycaster);
     if (target?.action === 'save') return saver.saveFromVR();
+    if (target?.action === 'update') return saver.updateFromVR();
     if (designs.handle(target)) return undefined;
     return activate(target);
   },

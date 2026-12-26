@@ -57,6 +57,16 @@ export function createDesignService(designs, approvedModels) {
       return designs.findByOwner(userId, result.designId);
     },
 
+    // UC-13: the same design gets the new name and pieces, or keeps the old ones untouched (BR-07).
+    async update(userId, designId, body) {
+      if (!isUuid(designId)) throw missing();
+      const design = cleanDesign(body);
+      const result = await designs.update(userId, designId, design, (catalog) => checkPlacement(design.items, catalog, approvedModels));
+      if (result.status === 'missing') throw missing();
+      if (result.status === 'conflict') throw new HttpError(409, 'the design conflicts with a saved one; try again');
+      return this.get(userId, designId);
+    },
+
     async get(userId, designId) {
       if (!isUuid(designId)) throw missing();
       const design = await designs.findByOwner(userId, designId);
