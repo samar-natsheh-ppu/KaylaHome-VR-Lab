@@ -15,5 +15,19 @@ export function createFurnitureRepository(db) {
     async create(entry) {
       return toEntry(await db.models.Furniture.create(entry));
     },
+
+    // Returns { status: 'ok', entry }, { status: 'missing' } or { status: 'referenced' }.
+    // FOR UPDATE locks the row, so no design can start using it while we decide.
+    async update(furnitureId, entry) {
+      return db.sequelize.transaction(async (transaction) => {
+        const current = await db.models.Furniture.findByPk(furnitureId, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!current) return { status: 'missing' };
+        if (current.modelKey !== entry.modelKey && await db.models.DesignItem.count({ where: { furnitureId }, transaction })) {
+          return { status: 'referenced' };
+        }
+        await current.update(entry, { transaction });
+        return { status: 'ok', entry: toEntry(current) };
+      });
+    },
   };
 }
