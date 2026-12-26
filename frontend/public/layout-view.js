@@ -24,6 +24,15 @@ function paint(object, selected) {
   });
 }
 
+// Frees the graphics memory of a piece that left the layout. Every piece is built with its own shapes and
+// materials (models.js), so nothing that another piece uses is freed.
+function dispose(object) {
+  object.traverse(({ geometry, material }) => {
+    geometry?.dispose();
+    material?.dispose();
+  });
+}
+
 export function createLayoutView({ parent, registry, modelKeyFor }) {
   const root = new Group();
   root.name = 'layout';
@@ -65,6 +74,7 @@ export function createLayoutView({ parent, registry, modelKeyFor }) {
       for (const [itemId, object] of objects) {
         if (!wanted.has(itemId)) {
           root.remove(object);
+          dispose(object);
           objects.delete(itemId);
         }
       }

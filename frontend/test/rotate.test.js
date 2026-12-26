@@ -139,7 +139,7 @@ test('a ray on the VR Rotate button answers the button, not the floor behind it'
   assert.deepEqual(pickTarget(ray, { menu: menu.buttons(), world: new Group() }), rotate);
   menu.setButtons([{ label: 'Armchair', target: { type: 'catalog', furnitureId: 'a' } }]);
   menu.setButtons([]); // reading the catalog again does not remove Rotate
-  assert.equal(menu.buttons().length, 1);
+  assert.equal(menu.buttons().length, 2); // Rotate and Remove (KVR-14)
 });
 
 test('the scene and the panel show the new angle', () => {
