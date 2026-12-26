@@ -9,6 +9,9 @@ import { createFurnitureRepository } from './repositories/furniture.repository.j
 import { createFurnitureService } from './services/furniture.service.js';
 import { furnitureRoutes } from './routes/furniture.routes.js';
 import { approvedModels } from './approved-models.js';
+import { createDesignRepository } from './repositories/design.repository.js';
+import { createDesignService } from './services/design.service.js';
+import { designRoutes } from './routes/design.routes.js';
 
 // The Express application, built from a database so tests can use a test database.
 // This is the only place where repositories, services and routes are connected.
@@ -33,6 +36,9 @@ export function createApp(db, config) {
 
   const furnitureService = createFurnitureService(createFurnitureRepository(db), approvedModels);
   app.use('/api/furniture', requireAuth(config), furnitureRoutes(furnitureService));
+
+  const designService = createDesignService(createDesignRepository(db));
+  app.use('/api/designs', requireAuth(config), designRoutes(designService));
 
   app.use('/api', notFound);
   app.use(staticFiles());

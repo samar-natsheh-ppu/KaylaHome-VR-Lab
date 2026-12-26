@@ -30,12 +30,19 @@ export function createXrMenu() {
   status.position.y = 0.12;
   status.userData.write('Point and pinch');
   group.add(status);
+  // The side panel cannot be seen in the headset, so the selected piece is named here too.
+  const selected = textPlane(0.7, 0.09, '#10121a');
+  selected.position.y = 0.215;
+  group.add(selected);
+  const showSelected = (name) => selected.userData.write(`Selected: ${name ?? 'nothing'}`);
+  showSelected(null);
   let buttons = [];
 
   return {
     group,
     buttons: () => (group.visible ? buttons : []),
     setStatus: (text) => status.userData.write(text),
+    showSelected,
 
     // entries: [{ label, target }]
     setButtons(entries) {
