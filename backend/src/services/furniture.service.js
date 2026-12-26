@@ -31,5 +31,13 @@ export function createFurnitureService(furniture, approvedModels) {
       if (result.status === 'referenced') throw new HttpError(409, 'this entry is used in a saved design, so its model cannot change');
       return result.entry;
     },
+
+    // FR-06: only an entry that no saved design uses can be deleted.
+    async remove(id) {
+      if (!isUuid(id)) throw missing();
+      const status = await furniture.remove(id);
+      if (status === 'missing') throw missing();
+      if (status === 'referenced') throw new HttpError(409, 'this entry is used in a saved design and cannot be deleted');
+    },
   };
 }
