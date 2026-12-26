@@ -5,6 +5,7 @@ import { loadModelOptions } from './furniture-add-ui.js';
 
 // The administrator's "Edit furniture" form (FR-05, UC-05): choose an entry, change its fields, save.
 // The chosen entry can also be deleted after a confirmation (FR-06, UC-06).
+// The returned element also has choose(), deleteEntry() and showEntries(), used by the administrator page.
 // Hidden for everybody else; the server checks the role, the values, the model rule and the references again.
 export function createEditFurnitureForm() {
   const choice = el('select', { name: 'entry', required: true });
@@ -39,6 +40,45 @@ export function createEditFurnitureForm() {
     fill();
   }
 
+  function showEntries(list) {
+    const chosen = choice.value;
+    entries = list;
+    choice.replaceChildren(
+      el('option', { value: '' }, 'Choose an entry'),
+      ...list.map((f) => el('option', { value: f.furnitureId }, `${f.name} (${f.category}, ${f.modelKey})`)));
+    const stillThere = list.some((f) => f.furnitureId === chosen);
+    choice.value = stillThere ? chosen : '';
+    if (chosen && !stillThere) fill();
+  }
+
+  function choose(furnitureId) {
+    if (busy.running()) return; // the answer of a running save must not land in another entry's fields
+    choice.value = furnitureId;
+    fill();
+    name.focus?.();
+  }
+
+  // UC-06: ask first, then delete. `report` shows the result next to the button that was pressed.
+  function deleteEntry(entry, report = (text, isError) => message(status, text, isError)) {
+    if (busy.running()) return;
+    if (!globalThis.confirm(`Delete "${entry.name}" from the catalog? This cannot be undone.`)) return;
+    busy(async () => {
+      report('Deleting…');
+      try {
+        await api('DELETE', `/api/furniture/${entry.furnitureId}`);
+        if (choice.value === entry.furnitureId) clearChoice();
+        report(`Deleted "${entry.name}".`);
+        catalogChanged();
+      } catch (err) {
+        if (err.stale) return;
+        const gone = err.status === 404; // somebody else deleted it first
+        if (gone && choice.value === entry.furnitureId) clearChoice();
+        report(err.message, true); // a used entry (409) stays chosen, with what was typed
+        if (gone) catalogChanged();
+      }
+    });
+  }
+
   // Reads the entries again. What was typed stays, unless the chosen entry is gone.
   async function loadEntries() {
     const mine = ++latest;
@@ -49,14 +89,7 @@ export function createEditFurnitureForm() {
       }
       const list = await api('GET', '/api/furniture');
       if (mine !== latest) return;
-      const chosen = choice.value;
-      entries = list;
-      choice.replaceChildren(
-        el('option', { value: '' }, 'Choose an entry'),
-        ...list.map((f) => el('option', { value: f.furnitureId }, `${f.name} (${f.category}, ${f.modelKey})`)));
-      const stillThere = list.some((f) => f.furnitureId === chosen);
-      choice.value = stillThere ? chosen : '';
-      if (chosen && !stillThere) fill();
+      showEntries(list);
     } catch (err) {
       if (mine === latest && !err.stale) message(status, 'cannot load the catalog; sign in again to retry', true);
     }
@@ -84,22 +117,7 @@ export function createEditFurnitureForm() {
     if (busy.running()) return;
     const entry = entries.find((f) => f.furnitureId === choice.value);
     if (!entry) return void message(status, 'Choose an entry to delete.', true);
-    if (!globalThis.confirm(`Delete "${entry.name}" from the catalog? This cannot be undone.`)) return;
-    busy(async () => {
-      message(status, 'Deleting…');
-      try {
-        await api('DELETE', `/api/furniture/${entry.furnitureId}`);
-        clearChoice();
-        message(status, `Deleted "${entry.name}".`);
-        catalogChanged();
-      } catch (err) {
-        if (err.stale) return;
-        const gone = err.status === 404; // somebody else deleted it first
-        if (gone) clearChoice();
-        message(status, err.message, true); // a used entry (409) stays chosen, with what was typed
-        if (gone) catalogChanged();
-      }
-    });
+    deleteEntry(entry);
   });
 
   function render() {
@@ -114,5 +132,5 @@ export function createEditFurnitureForm() {
   onSessionChange(render);
   onCatalogChange(() => session.role === 'Administrator' && loadEntries());
   render();
-  return root;
+  return Object.assign(root, { choose, deleteEntry, showEntries });
 }

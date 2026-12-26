@@ -1,17 +1,17 @@
 import { api, session, signIn, signOut, onSessionChange } from './api.js';
 import { el, message } from './dom.js';
 import { createBusy } from './busy.js';
-import { createAddFurnitureForm } from './furniture-add-ui.js';
-import { createEditFurnitureForm } from './furniture-edit-ui.js';
 
-// What each role sees after signing in (UC-02). The functions of each area are added by later tasks.
+// What each role sees after signing in on the planner page (UC-02). The administrator manages the catalog
+// on a page of their own (admin.html).
 export const roleViews = {
   Customer: { title: 'Customer area', text: 'Your room is shown beside this panel.' },
-  Administrator: { title: 'Administrator area', text: 'You are signed in as the catalog administrator.' },
+  Administrator: { title: 'Administrator area', text: 'You are signed in as the catalog administrator.', link: '/admin.html' },
 };
 
 // The account panel: register and sign in when signed out; who you are, your role area and sign out when signed in.
-export function mountAccount(root) {
+// The administrator page uses it with its own texts and without "Register" (new accounts are customers).
+export function mountAccount(root, { views = roleViews, canRegister = true } = {}) {
   const email = el('input', { type: 'email', name: 'email', required: true, autocomplete: 'username' });
   const password = el('input', { type: 'password', name: 'password', required: true, minLength: 12, autocomplete: 'current-password' });
   const status = el('p', { className: 'msg' });
@@ -20,12 +20,15 @@ export function mountAccount(root) {
   const form = el('form', {},
     el('label', {}, 'Email', email),
     el('label', {}, 'Password (12+ characters)', password),
-    enter, register);
+    enter, ...(canRegister ? [register] : []));
   const who = el('span');
   const out = el('button', { type: 'button' }, 'Sign out');
   const title = el('h3');
   const about = el('p');
-  const signedIn = el('div', {}, title, about, who, ' ', out);
+  const link = el('a', { href: '/admin.html' }, 'Open the administrator page');
+  // The sign-in is kept in memory only, so the other page asks for it again.
+  const onward = el('p', {}, link, ' (you sign in there again)');
+  const signedIn = el('div', {}, title, about, onward, who, ' ', out);
   // One request at a time: the buttons are disabled until the server answers.
   const busy = createBusy((on) => { enter.disabled = on; register.disabled = on; });
 
@@ -59,10 +62,11 @@ export function mountAccount(root) {
     form.hidden = Boolean(session.role);
     signedIn.hidden = !session.role;
     who.textContent = session.role ? `${session.email} (${session.role})` : '';
-    title.textContent = roleViews[session.role]?.title ?? '';
-    about.textContent = roleViews[session.role]?.text ?? '';
+    title.textContent = views[session.role]?.title ?? '';
+    about.textContent = views[session.role]?.text ?? '';
+    onward.hidden = !views[session.role]?.link;
   }
   onSessionChange(render);
   render();
-  root.replaceChildren(el('h2', {}, 'Account'), form, signedIn, status, createAddFurnitureForm(), createEditFurnitureForm());
+  root.replaceChildren(el('h2', {}, 'Account'), form, signedIn, status);
 }
