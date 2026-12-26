@@ -3,8 +3,9 @@ import { el, message } from './dom.js';
 
 // The catalog list (FR-03). It is read again from the database after sign-in and on "Refresh".
 // With onPlace, a customer also gets a "Place" button on every available entry (FR-07).
-export function mountCatalog(root, { registry, onPlace, onLoad = () => {} }) {
-  const list = el('ul');
+// The planner shows a list; the administrator page passes `table` ({ element, body, row }) to show a table.
+export function mountCatalog(root, { registry, onPlace, onLoad = () => {}, visible = () => Boolean(session.role), table }) {
+  const list = table?.body ?? el('ul');
   const status = el('p', { className: 'msg' });
   const refresh = el('button', { type: 'button' }, 'Refresh catalog');
   let latest = 0; // only the newest request may change the screen
@@ -12,6 +13,7 @@ export function mountCatalog(root, { registry, onPlace, onLoad = () => {} }) {
   function row(entry) {
     const size = `${entry.widthM} × ${entry.depthM} × ${entry.heightM} m`;
     const available = Boolean(registry.spec(entry.modelKey));
+    if (table) return table.row(entry, available, size);
     const note = available ? size : 'unavailable: unknown 3D model';
     const item = el('li', {}, el('strong', {}, entry.name), ` (${entry.category}) — ${note}`);
     if (onPlace && available && session.role === 'Customer') {
@@ -40,8 +42,8 @@ export function mountCatalog(root, { registry, onPlace, onLoad = () => {} }) {
   }
 
   function render() {
-    root.hidden = !session.role;
-    if (session.role) return void load();
+    root.hidden = !visible();
+    if (visible()) return void load();
     latest += 1; // drop any answer that is still on its way
     refresh.disabled = false;
     list.replaceChildren();
@@ -50,7 +52,7 @@ export function mountCatalog(root, { registry, onPlace, onLoad = () => {} }) {
   }
   refresh.addEventListener('click', load);
   onSessionChange(render);
-  onCatalogChange(() => session.role && load());
-  root.replaceChildren(el('h2', {}, 'Catalog'), refresh, list, status);
+  onCatalogChange(() => visible() && load());
+  root.replaceChildren(el('h2', {}, 'Catalog'), refresh, table?.element ?? list, status);
   render();
 }

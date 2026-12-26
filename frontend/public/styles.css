@@ -12,3 +12,17 @@ button:disabled { opacity: .45; cursor: default; }
 ul { list-style: none; padding: 0; } li { margin: 4px 0; }
 a { color: #9cc4ff; }
 [hidden] { display: none !important; }
+
+/* The administrator page (admin.html): an ordinary desktop page, without the 3D view. */
+body.admin { height: auto; min-height: 100%; }
+.admin header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 0 24px; background: #151821; border-bottom: 1px solid #2c3142; }
+.admin main { max-width: 1200px; margin: 0 auto; padding: 16px 24px; }
+.admin h2, .admin h3 { margin: 0 0 8px; font-size: 15px; }
+.admin .card { background: #151821; border: 1px solid #2c3142; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
+.admin #account { max-width: 420px; }
+.admin .dashboard { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+.admin .dashboard .card:first-child { overflow-x: auto; }
+.admin table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.admin th, .admin td { text-align: left; padding: 8px; border-bottom: 1px solid #2c3142; overflow-wrap: anywhere; }
+.admin td.actions { white-space: nowrap; }
+@media (max-width: 900px) { .admin .dashboard { grid-template-columns: minmax(0, 1fr); } }
