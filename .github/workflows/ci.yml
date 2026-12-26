@@ -40,7 +40,8 @@ jobs:
         run: |
           pw="$(openssl rand -hex 16)"
           echo "::add-mask::$pw"
-          printf 'POSTGRES_USER=ci_app\nPOSTGRES_PASSWORD=%s\nPOSTGRES_DB=kaylahome_ci\n' "$pw" > .env
+          jwt="$(openssl rand -hex 32)"; echo "::add-mask::$jwt"
+          printf 'POSTGRES_USER=ci_app\nPOSTGRES_PASSWORD=%s\nPOSTGRES_DB=kaylahome_ci\nJWT_SECRET=%s\n' "$pw" "$jwt" > .env
       - name: Build and start (waits for health checks)
         run: docker compose up -d --build --wait --wait-timeout 120
       - name: Health endpoint reports the database is up

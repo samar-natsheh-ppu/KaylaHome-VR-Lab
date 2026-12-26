@@ -1,15 +1,21 @@
 // Shared set-up for the API tests: a clean test database and the app listening on a free port.
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createDatabase } from '../src/db.js';
 import { migrate } from '../src/migrate.js';
 import { createApp } from '../src/app.js';
+import { createAuthService } from '../src/services/auth.service.js';
+import { createUserRepository } from '../src/repositories/user.repository.js';
 import { checkTestDatabaseUrl, assertSafeToReset, resetProjectTables } from './safe-test-db.js';
 
 const migrations = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'database');
 
-export async function startTestApp(config) {
+// A random secret for each test run; no real secret is written anywhere.
+export const testConfig = () => ({ jwtSecret: randomBytes(32).toString('hex'), tokenTtlSeconds: 1800, admin: null });
+
+export async function startTestApp(config = testConfig()) {
   const name = checkTestDatabaseUrl(process.env.TEST_DATABASE_URL, process.env.DATABASE_URL);
   const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL }); // plain SQL for the test's own checks
   await assertSafeToReset(pool, name, { developmentUrl: process.env.DATABASE_URL }); // only our own test database
@@ -37,11 +43,25 @@ export async function startTestApp(config) {
     return { status: res.status, body: parsed };
   }
 
+  // Registers (unless it exists) and signs in; returns the token.
+  async function signIn(email, password = 'long enough 12') {
+    await request('POST', '/api/auth/register', { body: { email, password } });
+    return (await request('POST', '/api/auth/login', { body: { email, password } })).body.accessToken;
+  }
+
+  async function signInAdmin(email = 'admin@example.test', password = 'admin long enough') {
+    await createAuthService(createUserRepository(db), config).ensureAdmin({ email, password });
+    return (await request('POST', '/api/auth/login', { body: { email, password } })).body.accessToken;
+  }
+
   return {
     db,
     pool,
     base,
+    config,
     request,
+    signIn,
+    signInAdmin,
     async stop() {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));

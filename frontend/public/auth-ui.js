@@ -1,31 +1,66 @@
-import { api } from './api.js';
+import { api, session, signIn, signOut, onSessionChange } from './api.js';
 import { el, message } from './dom.js';
+import { createBusy } from './busy.js';
 
-// The account panel. It draws the register form inside the given element.
+// What each role sees after signing in (UC-02). The functions of each area are added by later tasks.
+export const roleViews = {
+  Customer: { title: 'Customer area', text: 'Your room is shown beside this panel.' },
+  Administrator: { title: 'Administrator area', text: 'You are signed in as the catalog administrator.' },
+};
+
+// The account panel: register and sign in when signed out; who you are, your role area and sign out when signed in.
 export function mountAccount(root) {
   const email = el('input', { type: 'email', name: 'email', required: true, autocomplete: 'username' });
   const password = el('input', { type: 'password', name: 'password', required: true, minLength: 12, autocomplete: 'current-password' });
   const status = el('p', { className: 'msg' });
-  const submit = el('button', { type: 'submit' }, 'Register');
+  const register = el('button', { type: 'button' }, 'Register');
+  const enter = el('button', { type: 'submit' }, 'Sign in');
   const form = el('form', {},
     el('label', {}, 'Email', email),
     el('label', {}, 'Password (12+ characters)', password),
-    submit,
-    status);
+    enter, register);
+  const who = el('span');
+  const out = el('button', { type: 'button' }, 'Sign out');
+  const title = el('h3');
+  const about = el('p');
+  const signedIn = el('div', {}, title, about, who, ' ', out);
+  // One request at a time: the buttons are disabled until the server answers.
+  const busy = createBusy((on) => { enter.disabled = on; register.disabled = on; });
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    submit.disabled = true; // one request at a time, until the server answers
-    message(status, 'Creating the account…');
+  const attempt = (waiting, work) => busy(async () => {
+    message(status, waiting);
     try {
-      await api('POST', '/api/auth/register', { email: email.value, password: password.value });
-      message(status, 'Account created.');
-      form.reset();
+      await work();
     } catch (err) {
-      message(status, err.message, true);
-    } finally {
-      submit.disabled = false;
+      if (!err.stale) message(status, err.message, true);
     }
   });
-  root.replaceChildren(el('h2', {}, 'Account'), form);
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    attempt('Signing in…', async () => {
+      await signIn(email.value, password.value);
+      form.reset();
+      message(status, '');
+    });
+  });
+  register.addEventListener('click', () => {
+    if (!form.reportValidity()) return;
+    attempt('Creating the account…', async () => {
+      await api('POST', '/api/auth/register', { email: email.value, password: password.value });
+      message(status, 'Account created. You can sign in now.');
+    });
+  });
+  out.addEventListener('click', signOut);
+
+  function render() {
+    form.hidden = Boolean(session.role);
+    signedIn.hidden = !session.role;
+    who.textContent = session.role ? `${session.email} (${session.role})` : '';
+    title.textContent = roleViews[session.role]?.title ?? '';
+    about.textContent = roleViews[session.role]?.text ?? '';
+  }
+  onSessionChange(render);
+  render();
+  root.replaceChildren(el('h2', {}, 'Account'), form, signedIn, status);
 }
