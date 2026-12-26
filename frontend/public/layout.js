@@ -6,6 +6,7 @@ import { createSelection } from './selection.js';
 // specFor(furnitureId) returns { widthM, depthM } of its approved model, or null if unavailable.
 export function createLayout({ specFor, newId = () => crypto.randomUUID(), selection = createSelection() }) {
   let items = []; // the selected one, which the next move changes, is kept in `selection`
+  let generation = 0; // goes up when the whole room is replaced by a saved design
 
   // BR-04: the whole footprint must be inside the walls. Pieces may overlap.
   function problem(item) {
@@ -32,6 +33,29 @@ export function createLayout({ specFor, newId = () => crypto.randomUUID(), selec
       items = []; // first the data, then the observers are told
       selection.set(null);
     },
+
+    // FR-12: shows a saved layout instead of the room. Every piece is checked before anything changes, so a
+    // bad answer leaves the room as it was (BR-07). The pieces keep their saved IDs (NFR-05).
+    replace(saved) {
+      const next = new Map(); // itemId -> piece
+      let unavailable = 0;
+      for (const piece of saved) {
+        const { itemId, furnitureId, posX, posZ, yawDeg } = piece ?? {};
+        const valid = typeof itemId === 'string' && itemId && !next.has(itemId) && typeof furnitureId === 'string'
+          && Number.isFinite(posX) && Number.isFinite(posZ)
+          && Number.isInteger(yawDeg) && yawDeg >= 0 && yawDeg < 360 && yawDeg % YAW_STEP === 0;
+        if (!valid) return { ok: false, reason: 'the saved data is not valid' };
+        const spec = specFor(furnitureId);
+        if (!spec) unavailable += 1; // shown as unavailable, not dropped (BR-07)
+        else if (!fitsRoom(spec, posX, posZ, yawDeg)) return { ok: false, reason: 'a piece would go through a wall' };
+        next.set(itemId, { itemId, furnitureId, posX, posZ, yawDeg });
+      }
+      items = [...next.values()];
+      generation += 1;
+      selection.set(null);
+      return { ok: true, unavailable };
+    },
+    generation: () => generation,
 
     // Selects a placed piece. Anything else, such as null, selects nothing.
     select(itemId) {

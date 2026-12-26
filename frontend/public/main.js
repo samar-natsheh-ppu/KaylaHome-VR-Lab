@@ -6,6 +6,7 @@ import { session, onSessionChange } from './api.js';
 import { mountAccount } from './auth-ui.js';
 import { mountCatalog } from './catalog-ui.js';
 import { mountDesignSave } from './design-save.js';
+import { mountDesignList } from './design-list.js';
 import { createLayoutOwner } from './layout-owner.js';
 import { createLayout } from './layout.js';
 import { createSelection } from './selection.js';
@@ -184,11 +185,28 @@ const saver = mountDesignSave(document.getElementById('save'), {
     view.rename(ids);
     layout.adoptIds(ids);
     refresh();
+    designs.reload(); // the new design appears in the list
+  },
+});
+
+// ---------- Listing and opening saved designs (KVR-18) ----------
+const designs = mountDesignList(document.getElementById('designs'), {
+  layout,
+  menu,
+  say,
+  knows: (furnitureId) => catalogById.has(furnitureId),
+  onCatalog(entries) {
+    catalogById = new Map(entries.map((entry) => [entry.furnitureId, entry]));
+  },
+  onOpened() {
+    interaction.reset(); // a piece picked from the catalog is not placed into the opened room
+    view.sync([]); // every object of the old room goes, so nothing old can be seen or pointed at
+    refresh();
   },
 });
 
 // ---------- Pointing: mouse on the desktop, hands in VR ----------
-const scenePick = (raycaster) => pickTarget(raycaster, { menu: [...menu.buttons(), ...saver.vrButtons()], pieces: view.root, world });
+const scenePick = (raycaster) => pickTarget(raycaster, { menu: [...menu.buttons(), ...saver.vrButtons(), ...designs.vrButtons()], pieces: view.root, world });
 const mouseRay = new THREE.Raycaster();
 let lastClick = { time: -Infinity, x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerup', (event) => {
@@ -207,6 +225,7 @@ const handInput = createHandInput({
   onSelect(raycaster) {
     const target = scenePick(raycaster);
     if (target?.action === 'save') return saver.saveFromVR();
+    if (designs.handle(target)) return undefined;
     return activate(target);
   },
 });
