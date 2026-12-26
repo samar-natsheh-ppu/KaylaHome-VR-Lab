@@ -13,8 +13,8 @@ import { pickTarget } from './picking.js';
 import { createXrMenu } from './xr-menu.js';
 import { createHandInput } from './xr-input.js';
 
-// The planner: a signed-in customer picks furniture from the catalog and places it in the room (KVR-11).
-// Moving, rotating, removing and saving come later.
+// The planner: a signed-in customer picks furniture from the catalog, places it in the room (KVR-11) and
+// moves a placed piece (KVR-12). Rotating, removing and saving come later.
 
 // Sign-in is mounted first, so it never waits for (or fails with) the 3D part.
 mountAccount(document.getElementById('account'));
@@ -126,8 +126,8 @@ function say(text, isError = false) {
 }
 
 function refresh() {
-  view.sync(layout.items());
-  panel.render(layout.items(), nameOf);
+  view.sync(layout.items(), layout.selectedId());
+  panel.render(layout.items(), nameOf, layout.selectedId());
 }
 
 function activate(target) {
@@ -151,10 +151,15 @@ mountCatalog(document.getElementById('catalog'), {
 });
 
 // ---------- Pointing: mouse on the desktop, hands in VR ----------
-const scenePick = (raycaster) => pickTarget(raycaster, { menu: menu.buttons(), world });
+const scenePick = (raycaster) => pickTarget(raycaster, { menu: menu.buttons(), pieces: view.root, world });
 const mouseRay = new THREE.Raycaster();
+let lastClick = { time: -Infinity, x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerup', (event) => {
   if (event.button !== 0 || renderer.xr.isPresenting) return;
+  // The second click of a double click is ignored: it would move the piece that the first one just selected.
+  const repeated = event.timeStamp - lastClick.time < 400 && Math.hypot(event.clientX - lastClick.x, event.clientY - lastClick.y) < 8;
+  lastClick = { time: event.timeStamp, x: event.clientX, y: event.clientY };
+  if (repeated) return;
   const pointer = new THREE.Vector2((event.clientX / window.innerWidth) * 2 - 1, -(event.clientY / window.innerHeight) * 2 + 1);
   mouseRay.setFromCamera(pointer, camera);
   activate(scenePick(mouseRay));
@@ -176,7 +181,7 @@ function showSession() {
   layoutSection.hidden = !customer;
   menu.group.visible = customer && renderer.xr.isPresenting;
   say(`Room ${ROOM.width} × ${ROOM.depth} × ${ROOM.height} m · `
-    + (customer ? 'press Place in the catalog, then click the floor' : 'preview only: sign in as a customer to design'));
+    + (customer ? 'press Place, then click the floor; click a piece to move it' : 'preview only: sign in as a customer to design'));
   refresh();
 }
 onSessionChange(showSession);
