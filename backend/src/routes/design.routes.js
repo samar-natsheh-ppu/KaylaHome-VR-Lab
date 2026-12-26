@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { wrap } from '../http/errors.js';
 import { requireRole } from '../http/auth-middleware.js';
 
-// A customer saves, reads and updates their own designs. The owner is always taken from the token, never from the request.
+// A customer saves, reads, updates and deletes their own designs. The owner is always taken from the token, never from the request.
 export function designRoutes(designService) {
   const router = Router();
   router.use(requireRole('Customer'));
@@ -22,6 +22,11 @@ export function designRoutes(designService) {
 
   router.put('/:id', wrap(async (req, res) => {
     res.json(await designService.update(req.user.id, req.params.id, req.body));
+  }));
+
+  router.delete('/:id', wrap(async (req, res) => {
+    await designService.remove(req.user.id, req.params.id);
+    res.status(204).end();
   }));
 
   return router;

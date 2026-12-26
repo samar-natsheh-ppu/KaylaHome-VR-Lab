@@ -1,6 +1,6 @@
 // REPOSITORY PATTERN: the only file that reads designs from the database (through the ORM). The service gets
 // an object with these functions, so a test can give it a fake one. Every query is filtered by the owner
-// (BR-02). Deleting a design (KVR-20) is added here later.
+// (BR-02).
 export function createDesignRepository(db) {
   const { Design, DesignItem, Furniture } = db.models;
   // DECIMAL columns arrive as text; the API returns numbers.
@@ -57,6 +57,12 @@ export function createDesignRepository(db) {
         await DesignItem.bulkCreate(items.map((i) => ({ ...i, designId })), { transaction });
         return { status: 'ok' };
       });
+    },
+
+    // UC-14: one statement with the owner in it; the database deletes its items with it (ON DELETE CASCADE).
+    // False both for a design that does not exist and for a design of somebody else.
+    async removeByOwner(userId, designId) {
+      return (await Design.destroy({ where: { designId, userId } })) === 1;
     },
 
     // Null both for a design that does not exist and for a design of somebody else.

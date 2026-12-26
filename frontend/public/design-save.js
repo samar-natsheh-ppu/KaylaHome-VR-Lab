@@ -150,6 +150,12 @@ export function mountDesignSave(root, {
       name.value = designName;
       showCurrent();
     },
+    // That design was deleted: the room stays, but there is nothing to update any more.
+    forget(designId) {
+      if (current?.designId !== designId) return;
+      current = null;
+      showCurrent();
+    },
     // Called together with the room, when it is thrown away.
     clearName() {
       name.value = '';
