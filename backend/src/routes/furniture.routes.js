@@ -16,5 +16,9 @@ export function furnitureRoutes(furnitureService) {
     res.status(201).location(`${req.baseUrl}/${entry.furnitureId}`).json(entry);
   }));
 
+  router.put('/:id', adminOnly, wrap(async (req, res) => {
+    res.json(await furnitureService.update(req.params.id, req.body));
+  }));
+
   return router;
 }

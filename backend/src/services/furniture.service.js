@@ -1,5 +1,5 @@
 import { HttpError } from '../http/errors.js';
-import { requireText } from '../validation.js';
+import { isUuid, requireText } from '../validation.js';
 
 // Business rules for the catalog. The repository is passed in, so tests can use a fake one.
 export function createFurnitureService(furniture, approvedModels) {
@@ -17,8 +17,19 @@ export function createFurnitureService(furniture, approvedModels) {
     };
   }
 
+  const missing = () => new HttpError(404, 'furniture not found');
+
   return {
     list: () => furniture.list(),
     create: async (input) => furniture.create(cleanEntry(input)),
+
+    // FR-05: a used entry may be renamed, but it keeps its model, because saved designs were made with it.
+    async update(id, input) {
+      if (!isUuid(id)) throw missing();
+      const result = await furniture.update(id, cleanEntry(input));
+      if (result.status === 'missing') throw missing();
+      if (result.status === 'referenced') throw new HttpError(409, 'this entry is used in a saved design, so its model cannot change');
+      return result.entry;
+    },
   };
 }

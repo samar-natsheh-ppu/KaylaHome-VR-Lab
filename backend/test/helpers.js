@@ -54,9 +54,21 @@ export async function startTestApp(config = testConfig()) {
     return (await request('POST', '/api/auth/login', { body: { email, password } })).body.accessToken;
   }
 
+  // Puts one piece of furniture into a saved design directly in the database (used before the designs API exists).
+  async function useInDesign(furnitureId) {
+    const email = `owner-${randomBytes(4).toString('hex')}@example.test`;
+    await signIn(email);
+    const { rows } = await pool.query(
+      `INSERT INTO designs (user_id, name) SELECT user_id, 'uses it' FROM users WHERE email = $1 RETURNING design_id`, [email]);
+    await pool.query('INSERT INTO design_items (design_id, furniture_id, pos_x, pos_z, yaw_deg) VALUES ($1, $2, 0, 0, 0)',
+      [rows[0].design_id, furnitureId]);
+    return rows[0].design_id;
+  }
+
   return {
     db,
     pool,
+    useInDesign,
     base,
     config,
     request,
