@@ -2,6 +2,9 @@
 // again by the server when designs are saved (a later task).
 export const ROOM = Object.freeze({ width: 4.4, depth: 3.7, height: 2.75 });
 
+// A piece turns in steps of 15 degrees, kept between 0 and 345 (BR-04).
+export const YAW_STEP = 15;
+
 // Positions are kept to the millimetre, as the database columns store them.
 export const roundMm = (value) => Math.round(value * 1000) / 1000;
 

@@ -3,6 +3,7 @@
 // A target is { type: 'catalog', furnitureId }
 //   | { type: 'item', itemId, floor } - a placed piece; floor is the floor point behind it, or null
 //   | { type: 'floor', x, z }
+//   | { type: 'button', action: 'rotate' }
 //   | null - not on the floor.
 export function createInteraction(layout) {
   let placing = null; // furnitureId picked from the catalog and waiting for a floor position
@@ -25,11 +26,18 @@ export function createInteraction(layout) {
     return answer(true, 'Moved.');
   }
 
+  function rotate() {
+    const result = layout.rotate();
+    if (!result.ok) return answer(false, `Not rotated: ${result.reason}.`);
+    return answer(true, `Rotated to ${result.item.yawDeg}°.`);
+  }
+
   return {
     placing: () => placing,
     reset() { placing = null; },
 
     activate(target) {
+      if (target?.type === 'button' && target.action === 'rotate') return rotate();
       if (target?.type === 'catalog') {
         placing = target.furnitureId;
         layout.select(null);

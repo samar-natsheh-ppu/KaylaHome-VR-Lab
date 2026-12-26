@@ -1,6 +1,6 @@
 // The layout being edited: a list of placed pieces in memory (BR-06: nothing is stored until Save).
 // No Three.js and no HTML here, so every rule can be tested with Node.js.
-import { fitsRoom, roundMm } from '../../shared/geometry.js';
+import { fitsRoom, roundMm, YAW_STEP } from '../../shared/geometry.js';
 import { createSelection } from './selection.js';
 
 // specFor(furnitureId) returns { widthM, depthM } of its approved model, or null if unavailable.
@@ -12,6 +12,17 @@ export function createLayout({ specFor, newId = () => crypto.randomUUID(), selec
     const spec = specFor(item.furnitureId);
     if (!spec) return 'this 3D model is unavailable';
     return fitsRoom(spec, item.posX, item.posZ, item.yawDeg) ? null : 'it would go through a wall';
+  }
+
+  // Changes only the selected piece. A refused change leaves it as it was (BR-07).
+  function changeSelected(change) {
+    const current = items.find((item) => item.itemId === selection.get());
+    if (!current) return { ok: false, reason: 'select a piece first' };
+    const next = { ...current, ...change(current) };
+    const reason = problem(next);
+    if (reason) return { ok: false, reason };
+    items = items.map((item) => (item === current ? next : item));
+    return { ok: true, item: { ...next } };
   }
 
   return {
@@ -36,15 +47,10 @@ export function createLayout({ specFor, newId = () => crypto.randomUUID(), selec
       return { ok: true, item: { ...item } };
     },
 
-    // FR-08: only the selected piece changes. A refused move leaves it where it was (BR-07).
-    move(x, z) {
-      const current = items.find((item) => item.itemId === selection.get());
-      if (!current) return { ok: false, reason: 'select a piece first' };
-      const next = { ...current, posX: roundMm(x), posZ: roundMm(z) };
-      const reason = problem(next);
-      if (reason) return { ok: false, reason };
-      items = items.map((item) => (item === current ? next : item));
-      return { ok: true, item: { ...next } };
-    },
+    // FR-08: moves the selected piece.
+    move: (x, z) => changeSelected(() => ({ posX: roundMm(x), posZ: roundMm(z) })),
+
+    // FR-09: turns the selected piece by one step; after 345 comes 0. It stays selected.
+    rotate: () => changeSelected((item) => ({ yawDeg: (item.yawDeg + YAW_STEP) % 360 })),
   };
 }

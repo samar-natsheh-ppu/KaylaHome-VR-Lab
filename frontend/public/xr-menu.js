@@ -8,11 +8,11 @@ function textPlane(width, height, background) {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace; // otherwise the colours look pale and the text is hard to read
   const mesh = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map: texture }));
-  mesh.userData.write = (text) => {
+  mesh.userData.write = (text, { fill = background, color = '#ffffff' } = {}) => {
     const g = canvas.getContext('2d');
-    g.fillStyle = background;
+    g.fillStyle = fill;
     g.fillRect(0, 0, canvas.width, canvas.height);
-    g.fillStyle = '#ffffff';
+    g.fillStyle = color;
     g.font = 'bold 40px sans-serif';
     g.textBaseline = 'middle';
     g.fillText(text, 20, canvas.height / 2, canvas.width - 40);
@@ -30,6 +30,14 @@ export function createXrMenu() {
   status.position.y = 0.12;
   status.userData.write('Point and pinch');
   group.add(status);
+  // Rotate is an explicit button above the selected name. It stays in place when it cannot be used, shown in grey, so
+  // that pinching it never reaches the floor behind it.
+  const rotate = textPlane(0.34, 0.085, '#35507a');
+  rotate.position.set(-0.18, 0.31, 0);
+  rotate.userData.target = { type: 'button', action: 'rotate' };
+  const setCanRotate = (can) => rotate.userData.write('Rotate 15°', can ? {} : { fill: '#3a3d45', color: '#8b8f98' });
+  setCanRotate(false);
+  group.add(rotate);
   // The side panel cannot be seen in the headset, so the selected piece is named here too.
   const selected = textPlane(0.7, 0.09, '#10121a');
   selected.position.y = 0.215;
@@ -40,7 +48,8 @@ export function createXrMenu() {
 
   return {
     group,
-    buttons: () => (group.visible ? buttons : []),
+    buttons: () => (group.visible ? [rotate, ...buttons] : []),
+    setCanRotate,
     setStatus: (text) => status.userData.write(text),
     showSelected,
 
