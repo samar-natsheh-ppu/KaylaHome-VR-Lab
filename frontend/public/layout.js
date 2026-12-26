@@ -38,6 +38,12 @@ export function createLayout({ specFor, newId = () => crypto.randomUUID(), selec
       selection.set(items.some((item) => item.itemId === itemId) ? itemId : null);
     },
 
+    // After a save the pieces carry the IDs under which they were stored (NFR-05). ids: old -> new.
+    adoptIds(ids) {
+      items = items.map((item) => (ids.has(item.itemId) ? { ...item, itemId: ids.get(item.itemId) } : item));
+      if (ids.has(selection.get())) selection.set(ids.get(selection.get()));
+    },
+
     // FR-07: every placed piece gets its own itemId, even two copies of the same furniture.
     place(furnitureId, x, z) {
       const item = { itemId: newId(), furnitureId, posX: roundMm(x), posZ: roundMm(z), yawDeg: 0 };

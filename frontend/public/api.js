@@ -18,12 +18,13 @@ const catalogListeners = new Set();
 export const onCatalogChange = (listener) => catalogListeners.add(listener);
 export const catalogChanged = () => catalogListeners.forEach((listener) => listener());
 
-function setSession(next) {
+// `expired` is true when the server refused the token: then the unsaved room is kept for its owner (BR-07).
+function setSession(next, { expired = false } = {}) {
   epoch += 1;
   token = next?.token ?? null;
   session.role = next?.role ?? null;
   session.email = next?.email ?? null;
-  listeners.forEach((listener) => listener(session));
+  listeners.forEach((listener) => listener(session, { expired }));
 }
 
 export async function signIn(email, password) {
@@ -57,7 +58,7 @@ export async function api(method, url, body) {
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   stillCurrent();
   if (!res.ok) {
-    if (res.status === 401 && sentWithToken) setSession(null); // the token expired
+    if (res.status === 401 && sentWithToken) setSession(null, { expired: true }); // the token expired
     throw new ApiError(res.status, data?.error ?? `request failed (${res.status})`);
   }
   return data;
