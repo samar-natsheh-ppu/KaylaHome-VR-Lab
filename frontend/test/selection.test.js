@@ -53,7 +53,8 @@ test('the layout tells the observers when a piece is selected, moved away from o
 test('the side panel names the selected piece and marks it in the list', () => {
   const root = element('section');
   const panel = mountLayoutPanel(root);
-  const [, , chosen, , list] = root.children;
+  const [, , chosen] = root.children;
+  const list = root.children.at(-1);
   const lines = () => list.children.map((li) => li.children[0]);
   assert.equal(chosen.textContent, 'Selected: nothing');
   const items = [{ itemId: 'a', furnitureId: 'sofa', posX: 0, posZ: 0 }, { itemId: 'b', furnitureId: 'lamp', posX: 1, posZ: 1 }];
@@ -76,5 +77,5 @@ test('the VR menu names the selected piece, without becoming a button', () => {
   assert.equal(written.at(-1), 'Selected: Armchair');
   menu.showSelected(null);
   assert.equal(written.at(-1), 'Selected: nothing');
-  assert.deepEqual(menu.buttons().map((b) => b.userData.target.type), ['button']); // only Rotate (KVR-13)
+  assert.deepEqual(menu.buttons().map((b) => b.userData.target.type), ['button', 'button']); // Rotate and Remove
 });

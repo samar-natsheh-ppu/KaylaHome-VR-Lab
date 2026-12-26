@@ -52,5 +52,15 @@ export function createLayout({ specFor, newId = () => crypto.randomUUID(), selec
 
     // FR-09: turns the selected piece by one step; after 345 comes 0. It stays selected.
     rotate: () => changeSelected((item) => ({ yawDeg: (item.yawDeg + YAW_STEP) % 360 })),
+
+    // FR-10: takes only the selected piece out of the layout and clears the selection. The catalog entry and
+    // anything already saved stay as they are.
+    remove() {
+      const current = items.find((item) => item.itemId === selection.get());
+      if (!current) return { ok: false, reason: 'select a piece first' };
+      items = items.filter((item) => item !== current); // first the data, then the observers are told
+      selection.set(null);
+      return { ok: true, item: { ...current } };
+    },
   };
 }

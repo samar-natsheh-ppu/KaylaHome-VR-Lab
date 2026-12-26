@@ -1,14 +1,16 @@
 // The desktop side panel for the layout: the pieces that have been placed, the name of the selected one
-// and the button that turns it.
+// and the buttons that turn or remove it.
 import { el } from './dom.js';
 
-export function mountLayoutPanel(root, { onRotate = () => {} } = {}) {
+export function mountLayoutPanel(root, { onRotate = () => {}, onRemove = () => {} } = {}) {
   const list = el('ul');
   const hint = el('p', {}, 'To move a piece, click it, then click its new spot.');
   const chosen = el('p');
   const rotate = el('button', { type: 'button', disabled: true }, 'Rotate 15°');
   rotate.addEventListener('click', () => onRotate());
-  root.replaceChildren(el('h2', {}, 'Layout'), hint, chosen, rotate, list);
+  const remove = el('button', { type: 'button', disabled: true }, 'Remove');
+  remove.addEventListener('click', () => onRemove());
+  root.replaceChildren(el('h2', {}, 'Layout'), hint, chosen, rotate, remove, list);
   let items = [];
   let nameOf = () => '';
   let selectedId = null;
@@ -32,6 +34,10 @@ export function mountLayoutPanel(root, { onRotate = () => {} } = {}) {
     // Set by a selection observer: without a selected piece there is nothing to turn.
     setCanRotate(can) {
       rotate.disabled = !can;
+    },
+    // The same for Remove.
+    setCanRemove(can) {
+      remove.disabled = !can;
     },
     // A selection observer.
     showSelected(itemId) {

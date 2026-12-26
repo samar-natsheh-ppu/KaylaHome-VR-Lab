@@ -15,7 +15,7 @@ import { createXrMenu } from './xr-menu.js';
 import { createHandInput } from './xr-input.js';
 
 // The planner: a signed-in customer picks furniture from the catalog, places it in the room (KVR-11), moves a
-// placed piece (KVR-12) and turns it (KVR-13). Removing and saving come later.
+// placed piece (KVR-12), turns it (KVR-13) and removes it (KVR-14).
 
 // Sign-in is mounted first, so it never waits for (or fails with) the 3D part.
 mountAccount(document.getElementById('account'));
@@ -118,7 +118,10 @@ const menu = createXrMenu();
 scene.add(menu.group);
 
 const layoutSection = document.getElementById('layout');
-const panel = mountLayoutPanel(layoutSection, { onRotate: () => activate({ type: 'button', action: 'rotate' }) });
+const panel = mountLayoutPanel(layoutSection, {
+  onRotate: () => activate({ type: 'button', action: 'rotate' }),
+  onRemove: () => activate({ type: 'button', action: 'remove' }),
+});
 
 // Messages appear in the line over the 3D view, which is always on screen, and on the menu in VR.
 const info = document.getElementById('info');
@@ -128,8 +131,7 @@ function say(text, isError = false) {
 }
 
 // OBSERVER PATTERN: independent observers of the selection (SRS 2.9): the highlight in the scene, the side
-// panel, the name in the VR menu and the action buttons. A Remove button (KVR-14) can join the last one
-// without a change in the selection or the layout.
+// panel, the name in the VR menu and the action buttons (Rotate and Remove).
 selection.subscribe((itemId) => view.setSelected(itemId));
 selection.subscribe((itemId) => panel.showSelected(itemId));
 selection.subscribe((itemId) => {
@@ -139,6 +141,8 @@ selection.subscribe((itemId) => {
 selection.subscribe((itemId) => {
   panel.setCanRotate(itemId !== null);
   menu.setCanRotate(itemId !== null);
+  panel.setCanRemove(itemId !== null);
+  menu.setCanRemove(itemId !== null);
 });
 
 // The pieces and their positions. What is selected reaches the screen through the observers above.
