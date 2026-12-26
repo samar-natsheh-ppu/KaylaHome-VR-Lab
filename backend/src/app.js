@@ -8,6 +8,7 @@ import { requireAuth } from './http/auth-middleware.js';
 import { createFurnitureRepository } from './repositories/furniture.repository.js';
 import { createFurnitureService } from './services/furniture.service.js';
 import { furnitureRoutes } from './routes/furniture.routes.js';
+import { approvedModels } from './approved-models.js';
 
 // The Express application, built from a database so tests can use a test database.
 // This is the only place where repositories, services and routes are connected.
@@ -30,7 +31,7 @@ export function createApp(db, config) {
   const users = createUserRepository(db);
   app.use('/api/auth', authRoutes(createAuthService(users, config), config.authLimits));
 
-  const furnitureService = createFurnitureService(createFurnitureRepository(db));
+  const furnitureService = createFurnitureService(createFurnitureRepository(db), approvedModels);
   app.use('/api/furniture', requireAuth(config), furnitureRoutes(furnitureService));
 
   app.use('/api', notFound);

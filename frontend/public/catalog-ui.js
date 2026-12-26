@@ -1,4 +1,4 @@
-import { api, session, onSessionChange } from './api.js';
+import { api, session, onSessionChange, onCatalogChange } from './api.js';
 import { el, message } from './dom.js';
 
 // The catalog list (FR-03). It is read again from the database after sign-in and on "Refresh".
@@ -50,6 +50,7 @@ export function mountCatalog(root, { registry, onPlace, onLoad = () => {} }) {
   }
   refresh.addEventListener('click', load);
   onSessionChange(render);
+  onCatalogChange(() => session.role && load());
   root.replaceChildren(el('h2', {}, 'Catalog'), refresh, list, status);
   render();
 }

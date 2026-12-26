@@ -5,6 +5,8 @@ export function requireText(value, field, max = 100) {
   if (typeof value !== 'string' || !value.trim()) throw new HttpError(400, `${field} is required`);
   const text = value.trim();
   if (text.length > max) throw new HttpError(400, `${field} is too long`);
+  // PostgreSQL cannot store a NUL byte, and no name or e-mail needs other control characters.
+  if (/\p{Cc}/u.test(text)) throw new HttpError(400, `${field} has characters that are not allowed`);
   return text;
 }
 
