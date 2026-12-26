@@ -11,6 +11,19 @@ function unavailableBox() {
   return group;
 }
 
+// The selected piece is tinted and see-through, so the user knows which one moves and can point behind it.
+const SELECTED_TINT = 0xb36b00;
+function paint(object, selected) {
+  object.traverse(({ material }) => {
+    if (!material) return;
+    material.userData.tint ??= material.emissive?.getHex(); // the lamp shade glows a little by itself
+    material.emissive?.setHex(selected ? SELECTED_TINT : material.userData.tint);
+    material.opacity = selected ? 0.6 : 1;
+    material.transparent = selected;
+    material.needsUpdate = true;
+  });
+}
+
 export function createLayoutView({ parent, registry, modelKeyFor }) {
   const root = new Group();
   root.name = 'layout';
@@ -28,7 +41,7 @@ export function createLayoutView({ parent, registry, modelKeyFor }) {
   return {
     root,
 
-    sync(items) {
+    sync(items, selectedId = null) {
       const wanted = new Set(items.map((item) => item.itemId));
       for (const [itemId, object] of objects) {
         if (!wanted.has(itemId)) {
@@ -41,6 +54,7 @@ export function createLayoutView({ parent, registry, modelKeyFor }) {
         const object = objects.get(item.itemId);
         object.position.set(item.posX, 0, item.posZ);
         object.rotation.y = (item.yawDeg * Math.PI) / 180;
+        paint(object, item.itemId === selectedId);
       }
     },
   };
