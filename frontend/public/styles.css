@@ -10,3 +10,4 @@ button:disabled { opacity: .45; cursor: default; }
 .msg { min-height: 1em; color: #8fd18f; } .msg.error { color: #ff8a80; }
 ul { list-style: none; padding: 0; } li { margin: 4px 0; }
 a { color: #9cc4ff; }
+[hidden] { display: none !important; }
