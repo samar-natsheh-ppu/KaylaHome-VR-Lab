@@ -18,8 +18,9 @@ globalThis.document = { createElement: element };
 const textOf = (node) => (typeof node === 'string' ? node : (node.textContent ?? node.children.map(textOf).join('')));
 
 let catalog; // what the fake server answers to the next catalog read
+let role = 'Customer';
 globalThis.fetch = async (url) => {
-  if (url === '/api/auth/login') return { ok: true, status: 200, json: async () => ({ accessToken: 't', role: 'Customer' }) };
+  if (url === '/api/auth/login') return { ok: true, status: 200, json: async () => ({ accessToken: 't', role }) };
   if (catalog === 'offline') throw new TypeError('network');
   return { ok: true, status: 200, json: async () => catalog };
 };
@@ -65,4 +66,31 @@ test('signing out hides the catalog and clears the list', () => {
   signOut();
   assert.equal(root.hidden, true);
   assert.equal(list.children.length, 0);
+});
+
+test('FR-07: a customer gets "Place" on available entries; the administrator does not', async () => {
+  const placed = [];
+  const loaded = [];
+  const planner = element();
+  mountCatalog(planner, {
+    registry: { spec: (key) => (key === 'sofa_01' ? {} : null) },
+    onPlace: (entry) => placed.push(entry.name),
+    onLoad: (entries) => loaded.push(entries.length),
+  });
+  const rows = () => planner.children[2].children;
+  const button = (row) => row.children.find((child) => child.listeners?.click);
+  catalog = [sofa, { ...sofa, name: 'Sideboard', modelKey: 'sideboard_99' }];
+  await signIn('a@example.test', 'long enough 12');
+  await settle();
+  button(rows()[0]).listeners.click();
+  assert.deepEqual(placed, ['Three-seat sofa']);
+  assert.equal(button(rows()[1]), undefined);
+
+  signOut();
+  role = 'Administrator';
+  await signIn('admin@example.test', 'long enough 12');
+  await settle();
+  assert.equal(button(rows()[0]), undefined);
+  assert.deepEqual(loaded, [0, 2, 0, 2]); // empty at mount and at sign-out, so nothing old stays in VR
+  signOut();
 });
