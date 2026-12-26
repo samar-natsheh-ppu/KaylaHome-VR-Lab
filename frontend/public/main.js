@@ -14,8 +14,8 @@ import { pickTarget } from './picking.js';
 import { createXrMenu } from './xr-menu.js';
 import { createHandInput } from './xr-input.js';
 
-// The planner: a signed-in customer picks furniture from the catalog, places it in the room (KVR-11) and
-// moves a placed piece (KVR-12). Rotating, removing and saving come later.
+// The planner: a signed-in customer picks furniture from the catalog, places it in the room (KVR-11), moves a
+// placed piece (KVR-12) and turns it (KVR-13). Removing and saving come later.
 
 // Sign-in is mounted first, so it never waits for (or fails with) the 3D part.
 mountAccount(document.getElementById('account'));
@@ -118,7 +118,7 @@ const menu = createXrMenu();
 scene.add(menu.group);
 
 const layoutSection = document.getElementById('layout');
-const panel = mountLayoutPanel(layoutSection);
+const panel = mountLayoutPanel(layoutSection, { onRotate: () => activate({ type: 'button', action: 'rotate' }) });
 
 // Messages appear in the line over the 3D view, which is always on screen, and on the menu in VR.
 const info = document.getElementById('info');
@@ -127,14 +127,18 @@ function say(text, isError = false) {
   info.className = isError ? 'error' : '';
 }
 
-// OBSERVER PATTERN: three independent observers of the selection (SRS 2.9): the highlight in the scene, the
-// side panel and the name in the VR menu. Rotate and Remove buttons (KVR-13, KVR-14) can subscribe in the
-// same way, without a change in the selection or the layout.
+// OBSERVER PATTERN: independent observers of the selection (SRS 2.9): the highlight in the scene, the side
+// panel, the name in the VR menu and the action buttons. A Remove button (KVR-14) can join the last one
+// without a change in the selection or the layout.
 selection.subscribe((itemId) => view.setSelected(itemId));
 selection.subscribe((itemId) => panel.showSelected(itemId));
 selection.subscribe((itemId) => {
   const item = layout.items().find((piece) => piece.itemId === itemId);
   menu.showSelected(item ? nameOf(item.furnitureId) : null);
+});
+selection.subscribe((itemId) => {
+  panel.setCanRotate(itemId !== null);
+  menu.setCanRotate(itemId !== null);
 });
 
 // The pieces and their positions. What is selected reaches the screen through the observers above.
