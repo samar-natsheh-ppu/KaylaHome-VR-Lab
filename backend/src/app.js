@@ -7,9 +7,10 @@ import { authRoutes } from './routes/auth.routes.js';
 
 // The Express application, built from a database so tests can use a test database.
 // This is the only place where repositories, services and routes are connected.
-export function createApp(db) {
+export function createApp(db, config) {
   const app = express();
   app.disable('x-powered-by');
+  if (config.trustProxy) app.set('trust proxy', config.trustProxy);
   app.use(express.json({ limit: '100kb' }));
 
   // Health check: 200 only if the database answers.
@@ -23,7 +24,7 @@ export function createApp(db) {
   });
 
   const users = createUserRepository(db);
-  app.use('/api/auth', authRoutes(createAuthService(users)));
+  app.use('/api/auth', authRoutes(createAuthService(users, config), config.authLimits));
 
   app.use('/api', notFound);
   app.use(staticFiles());

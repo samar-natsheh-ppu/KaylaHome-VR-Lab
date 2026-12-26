@@ -134,7 +134,8 @@ test('the ORM models match the tables: every model column exists and can be read
 });
 
 test('GET /api/health is 200 with the database up and 503 with it down', async () => {
-  const up = createApp(db);
+  const config = { jwtSecret: 'x'.repeat(32), tokenTtlSeconds: 60 }; // test value only
+  const up = createApp(db, config);
   const server = up.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
@@ -145,7 +146,7 @@ test('GET /api/health is 200 with the database up and 503 with it down', async (
   } finally { server.close(); }
 
   const down = { sequelize: { authenticate: async () => { throw new Error('down'); } }, models: {} };
-  const broken = createApp(down).listen(0);
+  const broken = createApp(down, config).listen(0);
   try {
     const res = await fetch(`http://127.0.0.1:${broken.address().port}/api/health`);
     assert.equal(res.status, 503);
