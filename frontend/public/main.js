@@ -201,6 +201,7 @@ const designs = mountDesignList(document.getElementById('designs'), {
   onCatalog(entries) {
     catalogById = new Map(entries.map((entry) => [entry.furnitureId, entry]));
   },
+  onDeleted: (designId) => saver.forget(designId), // the room stays; it is not that design any more (KVR-20)
   onOpened(design) {
     saver.setCurrent(design); // "Update design" now changes this design (KVR-19)
     interaction.reset(); // a piece picked from the catalog is not placed into the opened room

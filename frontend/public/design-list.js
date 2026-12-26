@@ -1,5 +1,5 @@
-// The customer's saved designs (FR-12, UC-12): a list on the page and in the VR menu, and opening one of them
-// into the room. The server sends only this customer's designs. Nothing here changes what is stored.
+// The customer's saved designs (FR-12, UC-12): a list on the page and in the VR menu, opening one of them into
+// the room, and deleting one after a confirmation (FR-14, UC-14). The server sends only this customer's designs.
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
 import { api, session, onSessionChange } from './api.js';
 import { el, message } from './dom.js';
@@ -21,8 +21,11 @@ const STEP = 0.095;
 const STRAY_MS = 800;
 
 // menu: the VR menu; say(text, isError): the line over the 3D view; knows(furnitureId): the catalog has it;
-// onCatalog(entries): a newer catalog was read; onOpened(design): the room now holds that design.
-export function mountDesignList(root, { layout, menu, say, knows, onCatalog, onOpened, now = () => Date.now() }) {
+// onCatalog(entries): a newer catalog was read; onOpened(design): the room now holds that design;
+// onDeleted(designId): that design is not saved any more.
+export function mountDesignList(root, {
+  layout, menu, say, knows, onCatalog, onOpened, onDeleted = () => {}, now = () => Date.now(),
+}) {
   const list = el('ul');
   const status = el('p', { className: 'msg' });
   const refresh = el('button', { type: 'button' }, 'Refresh designs');
@@ -50,36 +53,128 @@ export function mountDesignList(root, { layout, menu, say, knows, onCatalog, onO
   let latestList = 0; // only the newest list request may change the list
   let latestOpen = 0; // only the newest choice may change the room
   let closedAt = -Infinity; // when opening a design closed the VR list
+  let note = ''; // the title of the VR list
+  let deleteMode = false; // VR: pinching a design asks to delete it instead of opening it
+  let confirming = null; // the design whose deletion is waiting for "Confirm delete"
+  let askedAt = -Infinity; // a double click or pinch on "Delete" must not confirm by itself
+  let quietUntil = -Infinity; // after confirming or cancelling, the buttons under the hand have changed
+  const deleting = new Set(); // IDs whose DELETE is running
+  const deleted = new Set(); // IDs deleted on this page: a late answer must not open one of them
 
-  function drawVr(note) {
+  function vrButton(label, action, design, x, y, fill) {
+    const button = textPlane(WIDTH, 0.085, '#35507a');
+    button.position.set(x, y, 0);
+    button.userData.target = { type: 'button', action, design };
+    button.userData.write(label, fill ? { fill } : {});
+    panel.add(button);
+    return button;
+  }
+
+  function drawVr(text = note) {
+    note = text;
     for (const button of buttons) {
       panel.remove(button);
       button.geometry.dispose();
       button.material.map.dispose();
       button.material.dispose();
     }
-    buttons = designs.map((design, i) => {
-      const button = textPlane(WIDTH, 0.085, '#35507a');
-      button.position.set(FIRST_X - Math.floor(i / ROWS) * COLUMN, TOP - (1 + (i % ROWS)) * STEP, 0);
-      button.userData.target = { type: 'button', action: 'open-design', design };
-      button.userData.write(`${short(design.name, 14)} · ${savedAt(design.updatedAt)}`);
-      panel.add(button);
-      return button;
-    });
-    title.userData.write(note);
+    const red = '#8a3340';
+    if (confirming) {
+      buttons = [
+        vrButton('Confirm delete', 'confirm-delete', confirming, FIRST_X, TOP - 2 * STEP, red),
+        vrButton('Cancel', 'cancel-delete', confirming, FIRST_X, TOP - 4 * STEP),
+      ];
+    } else {
+      buttons = designs.map((design, i) => vrButton(`${short(design.name, 14)} · ${savedAt(design.updatedAt)}`,
+        deleteMode ? 'ask-delete' : 'open-design', design,
+        FIRST_X - Math.floor(i / ROWS) * COLUMN, TOP - (1 + (i % ROWS)) * STEP, deleteMode ? red : null));
+      if (designs.length) {
+        buttons.push(vrButton(deleteMode ? 'Stop deleting' : 'Delete a design', 'delete-mode', undefined,
+          FIRST_X, TOP + STEP));
+      }
+    }
+    title.userData.write(confirming ? `Delete "${short(confirming.name, 14)}"?`
+      : deleteMode ? 'Pinch one to delete' : note);
     const columns = Math.max(1, Math.ceil(designs.length / ROWS));
     const width = WIDTH + (columns - 1) * COLUMN + 0.04;
-    const height = (ROWS + 1) * STEP + 0.02;
+    const height = (ROWS + 2) * STEP + 0.02;
     backing.scale.set(width, height, 1);
-    backing.position.set(FIRST_X + WIDTH / 2 + 0.02 - width / 2, TOP + STEP / 2 + 0.01 - height / 2, -0.006);
+    backing.position.set(FIRST_X + WIDTH / 2 + 0.02 - width / 2, TOP + 1.5 * STEP + 0.01 - height / 2, -0.006);
+  }
+
+  function button(label, onClick, disabled = false) {
+    const node = el('button', { type: 'button', disabled }, label);
+    node.addEventListener('click', onClick);
+    return node;
   }
 
   function draw() {
     list.replaceChildren(...designs.map((design) => {
-      const open = el('button', { type: 'button' }, 'Open');
-      open.addEventListener('click', () => openDesign(design));
-      return el('li', {}, el('strong', {}, design.name), ` — saved ${savedAt(design.updatedAt)} `, open);
+      const item = el('li', {}, el('strong', {}, design.name), ` — saved ${savedAt(design.updatedAt)} `);
+      if (confirming?.designId === design.designId) {
+        item.append('Delete it for good? ', button('Cancel', cancelDelete), ' ', button('Confirm delete', confirmDelete));
+      } else {
+        const busy = deleting.has(design.designId);
+        item.append(button('Open', () => openDesign(design), busy), ' ', button('Delete', () => askDelete(design), busy));
+      }
+      return item;
     }));
+  }
+
+  function redraw() {
+    draw();
+    drawVr();
+  }
+
+  // UC-14: nothing is sent before the customer confirms.
+  function askDelete(design) {
+    if (session.role !== 'Customer' || deleting.has(design.designId)) return;
+    confirming = design;
+    askedAt = now();
+    redraw();
+  }
+
+  function cancelDelete() {
+    confirming = null;
+    deleteMode = false;
+    quietUntil = now() + STRAY_MS;
+    redraw();
+  }
+
+  async function confirmDelete() {
+    const design = confirming;
+    if (session.role !== 'Customer' || !design || now() - askedAt < STRAY_MS) return;
+    const { designId, name } = design;
+    confirming = null;
+    deleteMode = false;
+    quietUntil = now() + STRAY_MS;
+    deleting.add(designId);
+    redraw();
+    report(`Deleting "${name}"…`);
+    // The design leaves the list only when the server has said that it is not there.
+    const gone = () => {
+      deleted.add(designId);
+      designs = designs.filter((entry) => entry.designId !== designId);
+      onDeleted(designId);
+      deleting.delete(designId);
+      redraw();
+      load();
+    };
+    try {
+      await api('DELETE', `/api/designs/${encodeURIComponent(designId)}`);
+      gone();
+      report(`Deleted "${name}". The room on screen is unchanged.`);
+    } catch (err) {
+      deleting.delete(designId);
+      if (err.stale || err.status === 401) return;
+      if (err.status === 404) {
+        gone();
+        report(`"${name}" was already deleted.`, true);
+        return;
+      }
+      redraw();
+      report(`Not deleted: ${err.message}. "${name}" stays in the list.`, true);
+    }
   }
 
   function listStatus(text, isError = false, note = text) {
@@ -97,6 +192,7 @@ export function mountDesignList(root, { layout, menu, say, knows, onCatalog, onO
       if (mine !== latestList) return;
       if (!Array.isArray(answer)) throw new Error('the server sent an unreadable list');
       designs = answer;
+      if (!designs.some((entry) => entry.designId === confirming?.designId)) confirming = null;
       draw();
       listStatus(designs.length ? '' : 'You have no saved designs yet.', false,
         designs.length ? 'Pinch a design' : 'No saved designs yet');
@@ -136,11 +232,16 @@ export function mountDesignList(root, { layout, menu, say, knows, onCatalog, onO
         onCatalog(entries);
         if (!known()) throw new Error('it uses furniture that is not in the catalog');
       }
+      // Checked after the last wait: the design may have been deleted while its opening was running.
+      if (deleted.has(designId)) throw new Error('it was deleted');
       const result = layout.replace(design.items);
       if (!result.ok) throw new Error(result.reason);
       onOpened(design);
       if (panel.visible) closedAt = now();
       panel.visible = false;
+      deleteMode = false;
+      confirming = null;
+      redraw();
       report(`Opened "${design.name}" with ${design.items.length} piece(s).`
         + (result.unavailable ? ` ${result.unavailable} of them cannot be shown: unknown 3D model.` : ''));
     } catch (err) {
@@ -161,6 +262,10 @@ export function mountDesignList(root, { layout, menu, say, knows, onCatalog, onO
     latestOpen += 1;
     designs = [];
     panel.visible = false;
+    deleteMode = false;
+    confirming = null;
+    deleting.clear();
+    deleted.clear();
     refresh.disabled = false;
     draw();
     listStatus('');
@@ -180,8 +285,19 @@ export function mountDesignList(root, { layout, menu, say, knows, onCatalog, onO
       if (target?.type === 'panel') return true;
       const room = !target || target.type === 'floor' || target.type === 'item';
       if (room && now() - closedAt < STRAY_MS) return true;
+      if (now() < quietUntil) return true;
+      const action = { 'delete-mode': () => { deleteMode = !deleteMode; drawVr(); },
+        'ask-delete': () => askDelete(target.design), 'confirm-delete': confirmDelete, 'cancel-delete': cancelDelete,
+      }[target?.action];
+      if (action) {
+        action();
+        return true;
+      }
       if (target?.action === 'designs') {
         panel.visible = !panel.visible;
+        deleteMode = false;
+        confirming = null;
+        redraw();
         if (panel.visible) load(); // every opening reads the list again
         return true;
       }
