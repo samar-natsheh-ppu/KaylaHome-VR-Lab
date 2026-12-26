@@ -5,6 +5,8 @@ import { createRegistry, createFurniture } from './models.js';
 import { session, onSessionChange } from './api.js';
 import { mountAccount } from './auth-ui.js';
 import { mountCatalog } from './catalog-ui.js';
+import { mountDesignSave } from './design-save.js';
+import { createLayoutOwner } from './layout-owner.js';
 import { createLayout } from './layout.js';
 import { createSelection } from './selection.js';
 import { createInteraction } from './interaction.js';
@@ -139,8 +141,10 @@ selection.subscribe((itemId) => {
 
 // The pieces and their positions. What is selected reaches the screen through the observers above.
 function refresh() {
-  view.sync(layout.items());
-  panel.render(layout.items(), nameOf);
+  // A room that is kept after an expired session is not drawn or listed until its owner is back (BR-07).
+  const items = session.role === 'Customer' ? layout.items() : [];
+  view.sync(items);
+  panel.render(items, nameOf);
 }
 
 function activate(target) {
@@ -163,8 +167,20 @@ mountCatalog(document.getElementById('catalog'), {
   },
 });
 
+// ---------- Saving the room (KVR-17) ----------
+const saver = mountDesignSave(document.getElementById('save'), {
+  layout,
+  menu,
+  say,
+  onSaved(ids) {
+    view.rename(ids);
+    layout.adoptIds(ids);
+    refresh();
+  },
+});
+
 // ---------- Pointing: mouse on the desktop, hands in VR ----------
-const scenePick = (raycaster) => pickTarget(raycaster, { menu: menu.buttons(), pieces: view.root, world });
+const scenePick = (raycaster) => pickTarget(raycaster, { menu: [...menu.buttons(), ...saver.vrButtons()], pieces: view.root, world });
 const mouseRay = new THREE.Raycaster();
 let lastClick = { time: -Infinity, x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerup', (event) => {
@@ -177,24 +193,44 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   mouseRay.setFromCamera(pointer, camera);
   activate(scenePick(mouseRay));
 });
-const handInput = createHandInput({ renderer, scene, onSelect: (raycaster) => activate(scenePick(raycaster)) });
+const handInput = createHandInput({
+  renderer,
+  scene,
+  onSelect(raycaster) {
+    const target = scenePick(raycaster);
+    if (target?.action === 'save') return saver.saveFromVR();
+    return activate(target);
+  },
+});
 renderer.xr.addEventListener('sessionstart', () => { menu.group.visible = session.role === 'Customer'; });
 renderer.xr.addEventListener('sessionend', () => { menu.group.visible = false; });
 
-// A layout belongs to one session: signing out (or an expired token) clears it, so the next person who
-// signs in on this page never sees it.
-function showSession() {
+// A layout belongs to one customer: signing out clears it, so the next person who signs in on this page
+// never sees it. When the session only expired, it is hidden and kept for the same customer (BR-07).
+const keepOrDiscard = createLayoutOwner(() => {
+  layout.clear();
+  saver.clearName();
+});
+function showSession(_session, { expired = false } = {}) {
   const customer = session.role === 'Customer';
+  keepOrDiscard(session, { expired });
   if (!customer) {
-    layout.clear();
+    layout.select(null); // the name of a selected piece must not stay on the VR menu
     interaction.reset();
-    menu.setStatus('Point and pinch');
+    menu.setStatus(expired ? 'Session expired: sign in again' : 'Point and pinch');
   }
   showcase.visible = !customer;
   layoutSection.hidden = !customer;
-  menu.group.visible = customer && renderer.xr.isPresenting;
-  say(`Room ${ROOM.width} × ${ROOM.depth} × ${ROOM.height} m · `
-    + (customer ? 'press Place, then click the floor; click a piece to move it' : 'preview only: sign in as a customer to design'));
+  menu.group.visible = (customer || expired) && renderer.xr.isPresenting; // in VR the expiry is shown on the menu
+  if (expired) {
+    say(layout.items().length
+      ? 'Your session expired. Sign in again with the same account to get your room back.'
+      : 'Your session expired. Sign in again.', true);
+  } else if (customer && layout.items().length) say('Your room is back. It is not saved yet.');
+  else {
+    say(`Room ${ROOM.width} × ${ROOM.depth} × ${ROOM.height} m · `
+      + (customer ? 'press Place, then click the floor; click a piece to move it' : 'preview only: sign in as a customer to design'));
+  }
   refresh();
 }
 onSessionChange(showSession);

@@ -37,7 +37,7 @@ export function createApp(db, config) {
   const furnitureService = createFurnitureService(createFurnitureRepository(db), approvedModels);
   app.use('/api/furniture', requireAuth(config), furnitureRoutes(furnitureService));
 
-  const designService = createDesignService(createDesignRepository(db));
+  const designService = createDesignService(createDesignRepository(db), approvedModels);
   app.use('/api/designs', requireAuth(config), designRoutes(designService));
 
   app.use('/api', notFound);

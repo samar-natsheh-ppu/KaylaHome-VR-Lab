@@ -64,3 +64,6 @@ export function createXrMenu() {
     },
   };
 }
+
+// For buttons that belong to another part of the page (Save, design-save.js).
+export { textPlane };

@@ -48,6 +48,18 @@ export function createLayoutView({ parent, registry, modelKeyFor }) {
       for (const [id, object] of objects) paint(object, id === selectedId);
     },
 
+    // The same pieces got new IDs (after a save): their objects on screen are kept.
+    rename(ids) {
+      for (const [from, to] of ids) {
+        const object = objects.get(from);
+        if (!object) continue;
+        objects.delete(from);
+        objects.set(to, object);
+        object.userData.itemId = to;
+      }
+      if (ids.has(selectedId)) selectedId = ids.get(selectedId);
+    },
+
     sync(items) {
       const wanted = new Set(items.map((item) => item.itemId));
       for (const [itemId, object] of objects) {
