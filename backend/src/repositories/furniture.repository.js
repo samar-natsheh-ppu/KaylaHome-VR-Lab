@@ -29,5 +29,16 @@ export function createFurnitureRepository(db) {
         return { status: 'ok', entry: toEntry(current) };
       });
     },
+
+    // Returns 'ok', 'missing' or 'referenced'. The foreign key design_items → furniture (ON DELETE RESTRICT)
+    // does the reference check inside the DELETE itself, so a design saved at the same moment cannot slip in.
+    async remove(furnitureId) {
+      try {
+        return (await db.models.Furniture.destroy({ where: { furnitureId } })) ? 'ok' : 'missing';
+      } catch (err) {
+        if (['23001', '23503'].includes(err.parent?.code)) return 'referenced'; // restrict / foreign key violation
+        throw err;
+      }
+    },
   };
 }

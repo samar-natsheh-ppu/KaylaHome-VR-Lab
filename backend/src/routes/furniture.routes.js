@@ -20,5 +20,10 @@ export function furnitureRoutes(furnitureService) {
     res.json(await furnitureService.update(req.params.id, req.body));
   }));
 
+  router.delete('/:id', adminOnly, wrap(async (req, res) => {
+    await furnitureService.remove(req.params.id);
+    res.status(204).end();
+  }));
+
   return router;
 }
