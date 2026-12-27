@@ -222,9 +222,7 @@ test('restored pieces can be selected, moved and turned like placed ones', async
   assert.deepEqual(ROOM_A.items[1], item('a2', 'chair', 1.5, 0.75, 15)); // the answer itself is not edited
 });
 
-test('restored pieces can be removed, and opening again brings the saved ones back (KVR-14)', {
-  skip: !layout.remove && 'KVR-14 (remove) is not merged yet',
-}, async () => {
+test('restored pieces can be removed, and opening again brings the saved ones back (KVR-14)', async () => {
   await click(rows()[0].open);
   await answer('/api/designs/a', 200, ROOM_A);
   layout.select('a2');

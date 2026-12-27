@@ -60,11 +60,11 @@ test('every model is bigger than nothing and fits inside the room', () => {
 });
 
 test('the showcase layout used by main.js keeps every model inside the walls', () => {
-  const showcase = [
-    ['sofa_01', 0, -1.35, 0], ['coffee_table_01', 0, -0.25, 0], ['tv_unit_01', 0, 1.6, Math.PI],
-    ['armchair_01', 1.6, -0.3, -Math.PI / 2], ['floor_lamp_01', -1.9, -1.55, 0],
-  ];
-  for (const [key, x, z, yaw] of showcase) {
+  // The list is read from main.js itself, so a change there is checked here.
+  const source = fs.readFileSync(new URL('../public/main.js', import.meta.url), 'utf8');
+  const showcase = new Function(`return ${source.match(/const SHOWCASE = (\[[\s\S]*?\n\]);/)[1]}`)();
+  assert.equal(showcase.length, 5);
+  for (const { key, x, z, yaw } of showcase) {
     const f = createFurniture(registry, key);
     f.object.position.set(x, 0, z);
     f.object.rotation.y = yaw;

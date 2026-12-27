@@ -1,0 +1,14 @@
+{
+  "name": "kayla-home-vr",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "System tests of the whole application: desktop Chrome and an emulated Meta Quest 2",
+  "scripts": {
+    "test:e2e": "node tests/e2e/app.e2e.mjs"
+  },
+  "devDependencies": {
+    "iwer": "2.9.2",
+    "playwright-core": "1.66.1"
+  }
+}

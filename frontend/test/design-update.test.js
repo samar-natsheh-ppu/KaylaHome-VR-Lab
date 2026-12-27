@@ -97,7 +97,7 @@ test('Update sends the whole room to the same design, once, and never creates an
   page.layout.move(-1, 0.5);
   page.layout.rotate();
   page.layout.select('p2');
-  page.layout.remove?.(); // KVR-14
+  assert.equal(page.layout.remove().ok, true); // KVR-14
   page.layout.place('chair', 0.5, -0.5);
   page.name.value = 'Lounge 2';
   page.update();
@@ -112,6 +112,7 @@ test('Update sends the whole room to the same design, once, and never creates an
   assert.equal(body().name, 'Lounge 2');
   assert.deepEqual(body().items, page.layout.items()); // the opened pieces keep their IDs
   assert.equal(body().items[0].itemId, 'p1');
+  assert.equal(body().items.some((item) => item.itemId === 'p2'), false); // the removed piece is not sent
   await answer(200, stored('d1', 'Lounge 2', body().items));
   assert.equal(page.status.textContent, `Updated "Lounge 2" with ${page.layout.items().length} piece(s).`);
   assert.deepEqual(page.events, ['updated']);

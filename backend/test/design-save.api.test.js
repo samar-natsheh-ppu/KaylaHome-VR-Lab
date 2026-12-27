@@ -155,11 +155,13 @@ test('furniture deleted while the save is waiting for it is refused', async () =
     await client.query('DELETE FROM furniture WHERE furniture_id = $1', [id]); // not committed yet: the row is locked
     const before = await counts();
     const answer = save({ name: 'race', items: [piece({ furnitureId: id })] });
-    for (let i = 0; i < 200; i += 1) {
-      if ((await rows("SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'")).length) break;
-      await new Promise((resolve) => setTimeout(resolve, 25));
+    let waited = false;
+    for (let i = 0; i < 200 && !waited; i += 1) {
+      waited = (await rows("SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'")).length > 0;
+      if (!waited) await new Promise((resolve) => setTimeout(resolve, 25));
     }
     await client.query('COMMIT');
+    assert.ok(waited, 'the save never waited for the lock, so this test proved nothing');
     const res = await answer;
     assert.equal(res.status, 400, JSON.stringify(res.body));
     assert.match(res.body.error, /no longer in the catalog/);

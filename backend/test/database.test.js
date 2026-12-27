@@ -75,7 +75,7 @@ test('furniture: sizes must be positive and furniture_id stays unique', async ()
   await rejects("INSERT INTO furniture (furniture_id, name, category, model_key, width_m, depth_m, height_m) VALUES ($1,'copy','c','sofa_01',1,1,1)", [id], UNIQUE);
 });
 
-test('NFR-03: a catalog of 10 entries is possible; several entries may share one approved model', async () => {
+test('BR-05: a catalog of 10 entries is possible; several entries may share one approved model', async () => {
   // The seed has the 5 approved entries. Add 5 more entries that reuse the same approved models (test data only).
   const base = (await pool.query('SELECT name, category, model_key, width_m, depth_m, height_m FROM furniture ORDER BY model_key')).rows;
   assert.equal(base.length, 5);
