@@ -64,7 +64,7 @@ test('TC-05: a used entry may be renamed, but changing its model is 409 and chan
   assert.deepEqual(await stored(), { ...asBefore, name: 'Still a table' });
 });
 
-test('a design saved while an edit is being decided waits for it (row lock)', async () => {
+test('an edit waits for a design that is being saved with the entry (row lock)', async () => {
   const sofa = (await app.request('GET', '/api/furniture', { token: admin })).body.find((f) => f.modelKey === 'sofa_01');
   const holder = await app.pool.connect();
   try {

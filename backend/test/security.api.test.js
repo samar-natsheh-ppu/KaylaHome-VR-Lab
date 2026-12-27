@@ -31,6 +31,7 @@ after(() => app.stop());
 const PROTECTED = [
   ['GET', '/api/furniture'], ['POST', '/api/furniture'], ['PUT', `/api/furniture/${NOBODY}`], ['DELETE', `/api/furniture/${NOBODY}`],
   ['GET', '/api/designs'], ['POST', '/api/designs'], ['GET', `/api/designs/${NOBODY}`],
+  ['PUT', `/api/designs/${NOBODY}`], ['DELETE', `/api/designs/${NOBODY}`],
 ];
 const catalogSize = async () => (await app.pool.query('SELECT count(*)::int AS n FROM furniture')).rows[0].n;
 
@@ -70,6 +71,8 @@ test('NT-02: each route answers by role: no token 401, the wrong role 403, and n
     ['GET', '/api/designs', undefined, 200, 403],
     ['POST', '/api/designs', { name: 'x', items: 'none' }, 400, 403], // the customer gets as far as the input check
     ['GET', `/api/designs/${benDesign}`, undefined, 404, 403],
+    ['PUT', `/api/designs/${benDesign}`, { name: 'taken', items: [] }, 404, 403],
+    ['DELETE', `/api/designs/${benDesign}`, undefined, 404, 403],
   ];
   for (const [method, url, body, customer, administrator] of matrix) {
     assert.equal((await app.request(method, url, { body })).status, 401, `${method} ${url} signed out`);
@@ -100,6 +103,8 @@ test('SQL text in any input stays plain data: nothing is bypassed or destroyed',
     assert.equal(byEmail.status, 401, attack);
     for (const url of [`/api/designs/${encodeURIComponent(attack)}`, `/api/designs/${benDesign}${encodeURIComponent("' OR '1'='1")}`]) {
       assert.equal((await app.request('GET', url, { token: ann })).status, 404, url);
+      assert.equal((await app.request('PUT', url, { token: ann, body: { name: attack, items: [] } })).status, 404, url);
+      assert.equal((await app.request('DELETE', url, { token: ann })).status, 404, url);
     }
     assert.equal((await app.request('DELETE', `/api/furniture/${encodeURIComponent(attack)}`, { token: admin })).status, 404);
   }
@@ -181,6 +186,7 @@ test('NT-01: passwords, hashes and tokens never appear in logs or in answers tha
   }
   let answers;
   let token;
+  let withoutToken; // every answer except the sign-in, which must hand out the token
   try {
     const email = 'logs@example.test';
     const register = await app.request('POST', '/api/auth/register', { body: { email, password: secrets[0] } });
@@ -190,6 +196,7 @@ test('NT-01: passwords, hashes and tokens never appear in logs or in answers tha
     const broken = await app.request('POST', '/api/auth/login', { raw: `{"password":"${secrets[2]}",` });
     const again = await app.request('POST', '/api/auth/register', { body: { email, password: secrets[1] } });
     answers = JSON.stringify([register, login, wrong, broken, again]);
+    withoutToken = JSON.stringify([register, wrong, broken, again]);
   } finally {
     Object.assign(console, originals);
   }
@@ -199,4 +206,5 @@ test('NT-01: passwords, hashes and tokens never appear in logs or in answers tha
     assert.ok(!answers.includes(secret), 'found in an answer');
   }
   assert.ok(!logged.join('\n').includes(token));
+  assert.ok(!withoutToken.includes(token), 'the token is in an answer that does not need it');
 });
