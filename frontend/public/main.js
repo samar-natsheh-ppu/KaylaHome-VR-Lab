@@ -6,6 +6,7 @@ import { session, onSessionChange } from './api.js';
 import { mountAccount } from './auth-ui.js';
 import { mountCatalog } from './catalog-ui.js';
 import { mountDesignSave } from './design-save.js';
+import { mountDesignList } from './design-list.js';
 import { createLayoutOwner } from './layout-owner.js';
 import { createLayout } from './layout.js';
 import { createSelection } from './selection.js';
@@ -17,7 +18,7 @@ import { createXrMenu } from './xr-menu.js';
 import { createHandInput } from './xr-input.js';
 
 // The planner: a signed-in customer picks furniture from the catalog, places it in the room (KVR-11), moves a
-// placed piece (KVR-12) and turns it (KVR-13). Removing and saving come later.
+// placed piece (KVR-12), turns it (KVR-13) and removes it (KVR-14).
 
 // Sign-in is mounted first, so it never waits for (or fails with) the 3D part.
 mountAccount(document.getElementById('account'));
@@ -120,7 +121,10 @@ const menu = createXrMenu();
 scene.add(menu.group);
 
 const layoutSection = document.getElementById('layout');
-const panel = mountLayoutPanel(layoutSection, { onRotate: () => activate({ type: 'button', action: 'rotate' }) });
+const panel = mountLayoutPanel(layoutSection, {
+  onRotate: () => activate({ type: 'button', action: 'rotate' }),
+  onRemove: () => activate({ type: 'button', action: 'remove' }),
+});
 
 // Messages appear in the line over the 3D view, which is always on screen, and on the menu in VR.
 const info = document.getElementById('info');
@@ -130,8 +134,7 @@ function say(text, isError = false) {
 }
 
 // OBSERVER PATTERN: independent observers of the selection (SRS 2.9): the highlight in the scene, the side
-// panel, the name in the VR menu and the action buttons. A Remove button (KVR-14) can join the last one
-// without a change in the selection or the layout.
+// panel, the name in the VR menu and the action buttons (Rotate and Remove).
 selection.subscribe((itemId) => view.setSelected(itemId));
 selection.subscribe((itemId) => panel.showSelected(itemId));
 selection.subscribe((itemId) => {
@@ -141,6 +144,8 @@ selection.subscribe((itemId) => {
 selection.subscribe((itemId) => {
   panel.setCanRotate(itemId !== null);
   menu.setCanRotate(itemId !== null);
+  panel.setCanRemove(itemId !== null);
+  menu.setCanRemove(itemId !== null);
 });
 
 // The pieces and their positions. What is selected reaches the screen through the observers above.
@@ -176,15 +181,37 @@ const saver = mountDesignSave(document.getElementById('save'), {
   layout,
   menu,
   say,
+  editRoot: document.getElementById('editing'),
+  onUpdated: () => designs.reload(), // the list shows the new name and time
+  onMissing: () => designs.reload(),
   onSaved(ids) {
     view.rename(ids);
     layout.adoptIds(ids);
+    refresh();
+    designs.reload(); // the new design appears in the list
+  },
+});
+
+// ---------- Listing and opening saved designs (KVR-18) ----------
+const designs = mountDesignList(document.getElementById('designs'), {
+  layout,
+  menu,
+  say,
+  knows: (furnitureId) => catalogById.has(furnitureId),
+  onCatalog(entries) {
+    catalogById = new Map(entries.map((entry) => [entry.furnitureId, entry]));
+  },
+  onDeleted: (designId) => saver.forget(designId), // the room stays; it is not that design any more (KVR-20)
+  onOpened(design) {
+    saver.setCurrent(design); // "Update design" now changes this design (KVR-19)
+    interaction.reset(); // a piece picked from the catalog is not placed into the opened room
+    view.sync([]); // every object of the old room goes, so nothing old can be seen or pointed at
     refresh();
   },
 });
 
 // ---------- Pointing: mouse on the desktop, hands in VR ----------
-const scenePick = (raycaster) => pickTarget(raycaster, { menu: [...menu.buttons(), ...saver.vrButtons()], pieces: view.root, world });
+const scenePick = (raycaster) => pickTarget(raycaster, { menu: [...menu.buttons(), ...saver.vrButtons(), ...designs.vrButtons()], pieces: view.root, world });
 const mouseRay = new THREE.Raycaster();
 let lastClick = { time: -Infinity, x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerup', (event) => {
@@ -203,6 +230,8 @@ const handInput = createHandInput({
   onSelect(raycaster) {
     const target = scenePick(raycaster);
     if (target?.action === 'save') return saver.saveFromVR();
+    if (target?.action === 'update') return saver.updateFromVR();
+    if (designs.handle(target)) return undefined;
     return activate(target);
   },
 });

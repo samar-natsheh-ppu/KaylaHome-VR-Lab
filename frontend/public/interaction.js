@@ -32,12 +32,19 @@ export function createInteraction(layout) {
     return answer(true, `Rotated to ${result.item.yawDeg}°.`);
   }
 
+  function remove() {
+    const result = layout.remove();
+    if (!result.ok) return answer(false, `Not removed: ${result.reason}.`);
+    return answer(true, 'Removed.');
+  }
+
   return {
     placing: () => placing,
     reset() { placing = null; },
 
     activate(target) {
       if (target?.type === 'button' && target.action === 'rotate') return rotate();
+      if (target?.type === 'button' && target.action === 'remove') return remove();
       if (target?.type === 'catalog') {
         placing = target.furnitureId;
         layout.select(null);

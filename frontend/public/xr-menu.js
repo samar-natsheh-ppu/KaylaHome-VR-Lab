@@ -38,6 +38,13 @@ export function createXrMenu() {
   const setCanRotate = (can) => rotate.userData.write('Rotate 15°', can ? {} : { fill: '#3a3d45', color: '#8b8f98' });
   setCanRotate(false);
   group.add(rotate);
+  // Remove sits above Rotate and behaves the same way: always there, grey without a selection.
+  const remove = textPlane(0.34, 0.085, '#7d3b45');
+  remove.position.set(-0.18, 0.405, 0);
+  remove.userData.target = { type: 'button', action: 'remove' };
+  const setCanRemove = (can) => remove.userData.write('Remove', can ? {} : { fill: '#3a3d45', color: '#8b8f98' });
+  setCanRemove(false);
+  group.add(remove);
   // The side panel cannot be seen in the headset, so the selected piece is named here too.
   const selected = textPlane(0.7, 0.09, '#10121a');
   selected.position.y = 0.215;
@@ -48,8 +55,9 @@ export function createXrMenu() {
 
   return {
     group,
-    buttons: () => (group.visible ? [rotate, ...buttons] : []),
+    buttons: () => (group.visible ? [rotate, remove, ...buttons] : []),
     setCanRotate,
+    setCanRemove,
     setStatus: (text) => status.userData.write(text),
     showSelected,
 
