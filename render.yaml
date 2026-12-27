@@ -1,0 +1,34 @@
+# Render Blueprint: the production web service (this repository's Dockerfile) and its PostgreSQL database.
+# No secret is written here. The two "sync: false" values are typed in the Render dashboard when the Blueprint
+# is created. Free plan limits: the service sleeps when idle and the free database expires after 30 days.
+databases:
+  - name: kayla-home-vr-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "18"
+    ipAllowList: [] # reachable only from services in the same Render account and region
+
+services:
+  - type: web
+    name: kayla-home-vr
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off" # only GitHub Actions deploys, after every check has passed
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL # the internal (private network) address, which needs no SSL settings
+        fromDatabase:
+          name: kayla-home-vr-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
