@@ -1,12 +1,43 @@
+# CI: every pull request and every push to main. CD: after all the checks, a push to main is deployed.
 name: CI
 on:
   pull_request:
   push:
     branches: [main]
 
+# The workflow only reads the code. Deployment uses the Render hook, not the GitHub token.
+permissions:
+  contents: read
+
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run check:format
+
+  frontend-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+        working-directory: frontend
+      - run: npm test
+        working-directory: frontend
+
   backend-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18
@@ -22,6 +53,7 @@ jobs:
       TEST_DATABASE_URL: postgres://ci_user@127.0.0.1:5432/kaylahome_lab_test
     steps:
       - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
       - run: npm ci
@@ -31,11 +63,49 @@ jobs:
       - run: npm test
         working-directory: backend
 
-  compose:
-    # Proves the Docker Compose stack: start, database connection, schema, and persistence across a restart.
+  e2e:
+    # The whole application in the runner's Google Chrome, including an emulated Quest 2 (not headset evidence).
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: kaylahome_lab_e2e_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci_user -d kaylahome_lab_e2e_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      E2E_DATABASE_URL: postgres://ci_user@127.0.0.1:5432/kaylahome_lab_e2e_test
     steps:
       - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+        working-directory: backend
+      - run: npm ci
+      - name: System tests (a BLOCKED scenario fails the job)
+        run: node scripts/e2e-gate.mjs
+
+  compose:
+    # Builds the production image and proves the Compose stack: start, database, schema, persistence.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       - name: Create a throw-away .env with a random password
         run: |
           pw="$(openssl rand -hex 16)"
@@ -47,6 +117,12 @@ jobs:
       - name: Health endpoint reports the database is up
         run: |
           curl -fsS http://127.0.0.1:3000/api/health | tee /dev/stderr | grep '"database":"up"'
+      - name: The image serves the web client and does not run as root
+        run: |
+          curl -fsS -o /dev/null http://127.0.0.1:3000/
+          curl -fsS -o /dev/null http://127.0.0.1:3000/vendor/three/build/three.module.js
+          curl -fsS http://127.0.0.1:3000/version.txt
+          test "$(docker compose exec -T app id -u)" != "0"
       - name: Schema and seed exist
         run: |
           tables="$(docker compose exec -T db psql -U ci_app -d kaylahome_ci -At -c "select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema='public' and table_name <> 'schema_migrations'")"
@@ -74,3 +150,50 @@ jobs:
       - name: Final clean-up (the only place where the volume is deleted)
         if: always()
         run: docker compose down -v
+
+  deploy-settings:
+    # Only for main, and only after every check. Says plainly when there is nothing to deploy to.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint, frontend-tests, backend-tests, e2e, compose]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      configured: ${{ steps.settings.outputs.configured }}
+    steps:
+      - id: settings
+        env:
+          HAS_HOOK: ${{ secrets.DEPLOY_HOOK_URL != '' }}
+          HAS_URL: ${{ vars.PUBLIC_URL != '' }}
+        run: |
+          if [ "$HAS_HOOK" = "true" ] && [ "$HAS_URL" = "true" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_HOOK" = "false" ] && [ "$HAS_URL" = "false" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            msg="Nothing was deployed: the secret DEPLOY_HOOK_URL and the variable PUBLIC_URL are not set."
+            echo "::warning title=NOTHING WAS DEPLOYED::$msg"
+            echo "## NOTHING WAS DEPLOYED" >> "$GITHUB_STEP_SUMMARY"
+            echo "$msg See docs/DEPLOYMENT.md." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error title=NOTHING WAS DEPLOYED::Only one of DEPLOY_HOOK_URL (secret) and PUBLIC_URL (variable) is set."
+            exit 1
+          fi
+
+  deploy:
+    needs: deploy-settings
+    if: needs.deploy-settings.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, package-manager-cache: false }
+      - name: Deploy this commit to Render and verify it over HTTPS
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: node scripts/deploy.mjs

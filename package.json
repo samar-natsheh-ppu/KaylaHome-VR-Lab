@@ -5,9 +5,16 @@
   "type": "module",
   "description": "System tests of the whole application: desktop Chrome and an emulated Meta Quest 2",
   "scripts": {
-    "test:e2e": "node tests/e2e/app.e2e.mjs"
+    "lint": "eslint .",
+    "check:format": "node scripts/check-format.mjs",
+    "test:e2e": "node tests/e2e/app.e2e.mjs",
+    "test:e2e:strict": "node scripts/e2e-gate.mjs",
+    "measure:nfr03": "node scripts/measure-nfr03.mjs"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
     "iwer": "2.9.2",
     "playwright-core": "1.66.1"
   }
