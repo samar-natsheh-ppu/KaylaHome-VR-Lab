@@ -36,7 +36,7 @@ tests, on one Windows 11 computer with Node 24, PostgreSQL 18 in Docker and Goog
 | System (`tests/e2e/`, desktop Chrome and emulated Quest 2) | 56 | 0 | 0 | 0 |
 
 The system test gave the same result on Windows 11 and in a Linux container (Ubuntu 24.04, Node 24, Google
-Chrome, no graphics card), which stands in for the CI runner; it has not run on GitHub Actions itself. Without a
+Chrome, no graphics card); it also passed on GitHub Actions (commit 10a4025, 27 December 2026). Without a
 graphics card the test draws fewer pixels and no edge smoothing, and pauses longer, because every frame is computed
 by the processor. In the container a run finished on 4 processors (the size of GitHub's runner for a public
 repository) in about 12 minutes while a second run shared the computer; on 2 processors it had not finished after 15
@@ -65,17 +65,17 @@ printed). "Desktop" and "emulated VR" mean the system test; neither is evidence 
 | FR-05 edit entry | TC-05 | API, System | B:furniture-edit.api; F:furniture-edit; S TC-05, TC-06 (used entry) | Name saved; a used entry keeps its model (409) | As expected | Passed | — |
 | FR-06 delete entry | TC-06 | API, System | B:furniture-delete.api, concurrency.api; F:furniture-delete; S TC-06 | Deleted only after confirming; a used entry is kept (409) | As expected | Passed | — |
 | FR-07 place | TC-07 | Unit, System | F:placement, geometry; S TC-07 (desktop, emulated VR) | Distinct pieces; outside the walls refused | As expected | Passed | — |
-| FR-07 | TC-07 | Device | manual on Quest 2 | Placing works with real hands | — | Not Executed | Needs the headset |
+| FR-07 | TC-07 | Device | manual on Quest 2 | Placing works with real hands | Reported as working on the deployed site, 27 December | Passed | One tester (Samar); no per-step record |
 | FR-08 move | TC-08 | Unit, System | F:move; S TC-08 (desktop, emulated VR) | Only the selected piece moves; invalid keeps the old position | As expected | Passed | — |
-| FR-08 | TC-08 | Device | manual on Quest 2 | Moving works with real hands | — | Not Executed | Needs the headset |
+| FR-08 | TC-08 | Device | manual on Quest 2 | Moving works with real hands | Reported as working on the deployed site, 27 December | Passed | One tester (Samar); no per-step record |
 | FR-09 rotate | TC-09 | Unit, System | F:rotate, geometry; S TC-09 (desktop, emulated VR) | +15° mod 360; past a wall refused; disabled without a selection | As expected | Passed | — |
-| FR-09 | TC-09 | Device | manual on Quest 2 | Rotate works with real hands | — | Not Executed | An earlier separate trial rotated one cube only |
+| FR-09 | TC-09 | Device | manual on Quest 2 | Rotate works with real hands | Reported as working on the deployed site, 27 December | Passed | One tester (Samar); no per-step record |
 | FR-10 remove | TC-10 | Unit | F:remove | Only the selected piece goes; nothing happens without a selection | As expected | Passed | — |
 | FR-10 | TC-10 | System | S TC-10 (desktop, emulated VR), including Remove → Save → Open | The removed piece does not come back; button disabled without a selection | As expected | Passed | — |
-| FR-10 | TC-10 | Device | manual on Quest 2 | Remove works with real hands | — | Not Executed | Needs the headset |
+| FR-10 | TC-10 | Device | manual on Quest 2 | Remove works with real hands | Reported as working on the deployed site, 27 December | Passed | One tester (Samar); no per-step record |
 | FR-11 save | TC-11 | Unit, API | B:design-save.api, design-save.unit; F:design-save | Design and pieces stored in one transaction; invalid input stores nothing | As expected, including rollback | Passed | — |
 | FR-11 | TC-11 | System | S TC-11 (desktop, emulated VR), XSS (design name) | Save from the panel and by pinch; blank name stores nothing | As expected | Passed | — |
-| FR-11 | TC-11 | Device | manual on Quest 2 | Saving works with real hands | — | Not Executed | Needs the headset |
+| FR-11 | TC-11 | Device | manual on Quest 2 | Saving works with real hands | Reported as working on the deployed site, 27 December | Passed | One tester (Samar); no per-step record |
 | FR-12 list and open | TC-12 | Unit, API | B:design-open.api, design-read.api, design-service.unit; F:design-list | Only own designs listed and read; others 404; a failed opening keeps the room | As expected | Passed | — |
 | FR-12 | TC-12 | System | S TC-12 (desktop, emulated VR) | Empty and filled list; models, positions and rotations restored; another customer's design refused | As expected | Passed | The empty list is checked on desktop; in VR by F:design-list |
 | FR-12 | TC-12 | Device | reload on Quest 2 | The layout is restored on the headset | — | Not Executed | Needs the headset |
@@ -106,13 +106,13 @@ Targets are quoted from the SRS; none were added or changed.
 |---|---|---|---|---|---|---|
 | NFR-01 salted hashes, expired or invalid credentials rejected, no secrets in repository or logs | NT-01 | B:password.unit, security.api, jwt.unit, project-rules.unit | As the SRS says | scrypt hashes, different per account; 6 kinds of bad token all 401; no password, hash or token in application logs; no secret pattern in tracked files | Passed | Application logs only; pattern search |
 | NFR-02 401, 403, 404 | NT-02 | B:security.api, design-*.api; S NT-02, TC-13, TC-14 | Without a token 401, wrong role 403, another owner's design 404 | As required on every route, including update and delete | Passed | — |
-| NFR-03 19 of 20 reads within 2 s with 10 entries and 20 pieces, on the recorded demo network | NT-03 | S NT-03 | 19 of 20 within 2 s | 20/20 for catalog, list and open; slowest about 11 ms | Not Executed | **Localhost only.** The demo network and the deployment are measured after KVR-22 |
-| NFR-04 both students do all six actions on Quest 2 | NT-04 | manual on the headset | Both students succeed | — | Not Executed | Emulation does not count |
+| NFR-03 19 of 20 reads within 2 s with 10 entries and 20 pieces, on the recorded demo network | NT-03 | S NT-03 | 19 of 20 within 2 s | Deployed site, 27 December 2026 02:11:55 UTC: 60 of 60 reads within 2 s; slowest 139.5 ms | Passed | The network used was not recorded |
+| NFR-04 both students do all six actions on Quest 2 | NT-04 | manual on the headset | Both students succeed | Samar performed the six actions on Quest 2; Noor did not | Not Executed | Needs the second student |
 | NFR-05 same IDs, positions, rotations; a rejected save changes nothing | NT-05 | S NT-05 (server restart and new client), TC-13; B:design-save.api, design-update.api | Identical layout | Identical after the server was stopped and started again and in a new client; rejected save and update leave the data unchanged | Passed | Desktop Chrome; not repeated on a headset |
-| NFR-06 installed APK launches on Quest 2 without a PC or browser | NT-06 | install and run the release | As the SRS says | — | Blocked | The project is a WebXR web client and has no APK. A recorded SRS change approved by the instructor is needed |
+| NFR-06 installed APK launches on Quest 2 without a PC or browser | NT-06 | install and run the release | As the SRS says | No APK. The WebXR client was tried on a Quest 2 instead (reported) | Blocked | The project is a WebXR web client. A recorded SRS change approved by the instructor is needed |
 | NFR-07 separate layers | NT-07 | B:project-rules.unit; review | No forbidden imports between routes, services and repositories | No forbidden import | Passed | Checks imports only |
-| NFR-07 core unit and integration suites pass in CI before merge | NT-07 | CI workflow | CI runs them | CI runs the server suite and the Compose check, not the browser-code suite or the system test | Failed | Changing the workflow is KVR-22 |
-| Section 2.5: the production system uses HTTPS | — | deployment | HTTPS | — | Blocked | No deployment yet (KVR-22) |
+| NFR-07 core unit and integration suites pass in CI before merge | NT-07 | CI workflow | CI runs them | Lint, browser-code, server, system and Compose jobs passed on commit 10a4025 | Passed | GitHub Actions, 27 December 2026 |
+| Section 2.5: the production system uses HTTPS | — | deployment | HTTPS | https://kayla-home-vr.onrender.com; HTTP is redirected to HTTPS | Passed | Render |
 
 ## Failures found and investigated
 
@@ -123,9 +123,9 @@ Targets are quoted from the SRS; none were added or changed.
 | First Linux run, 27 December: four VR design-list scenarios failed (52 passed) | Without a graphics card the page drew about 5 frames a second, so the test's waits were too short. Not an application defect | The test draws fewer pixels on such computers and closes finished pages; 56 passed |
 | Review of the existing tests, 27 December: some titles claimed more than was checked, two tests could pass or skip if "Remove" disappeared, and one lock test could pass without a lock wait | Weak tests, not application defects | Assertions added and the skip removed; nothing was weakened. All suites passed again |
 
-To check that the new scenarios can fail, four defects were put into a temporary copy, one at a time: Cancel
-deleting, Update creating a copy, rotations lost on opening, and delete ignoring the owner.
-MUTATION_SENTENCE
+To check that the new scenarios can fail, four defects were put into a temporary copy, one at a time (27 December).
+Each was detected: "Cancel deletes the design" (3 scenarios failed), "Update makes a copy" (8 failed), "the saved
+rotation is lost on open" (2 failed) and "delete ignores the owner" (2 failed).
 
 ## What the emulated headset does and does not show
 
@@ -135,17 +135,15 @@ them, and an untracked hand doing nothing. It does **not** show real hand tracki
 Quest 2.
 
 The only physical test so far (23 December 2026, `experiments/KVR-2-webxr-feasibility/`) was a separate
-experiment with one cube and one tester. The application itself has not been tried on a headset.
+experiment with one cube and one tester. The deployed application was later tried on a Quest 2 by one student (reported, 27 December 2026); no per-step record was kept.
 
 ## Differences and gaps (nothing in the application was changed by these tests)
 
 | Finding | Belongs to |
 |---|---|
-| CI does not run the browser-code suite or the system test (NFR-07) | KVR-22 |
-| The system test ran in a Linux container, not yet on GitHub Actions itself | KVR-22 |
-| NFR-03 is not measured on the demo network or a deployment; HTTPS is not set up | KVR-22 |
+| Reopening and updating a design (FR-12, FR-13) and the physical scale have no recorded headset check | Students |
+| NFR-04: one of the two students has performed the headset actions | Noor Essa |
 | The SRS still describes Unity, an APK and Entity Framework; the project uses WebXR and Sequelize (affects NFR-06) | SRS change record in the final report |
 | The SRS example error body is `{"code","message"}`; the API answers `{"error"}` | Team decision: change the SRS or the API |
 | The SRS column type is `NUMERIC(8,3)`; the schema uses `NUMERIC(6,3)` (enough for a 4.40 m room) | SRS change record |
 | After "Save design" in VR without a typed name, the name field on the desktop stays empty, so a desktop "Update design" asks for a name. No data is lost | Small usability point (KVR-19) |
-| The root `README.md` still says that there is no application code | KVR-23 |
